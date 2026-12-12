@@ -1,26 +1,10 @@
 /* Browser-level test of the Android bundle with a mocked native bridge.
    This is not an Android-device, installer, or WebView integration test. */
 const { chromium } = require('playwright');
-const QRCode = require('qrcode');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const assets = path.resolve(__dirname, '../../android/app/src/main/assets');
-const tlv = (tag, value) => tag + String(Buffer.byteLength(value)).padStart(2, '0') + value;
-function crc16(data) {
-  let crc = 0xffff;
-  for (const byte of Buffer.from(data)) {
-    crc ^= byte << 8;
-    for (let i = 0; i < 8; i++) crc = ((crc & 0x8000) ? (crc << 1) ^ 0x1021 : crc << 1) & 0xffff;
-  }
-  return crc.toString(16).toUpperCase().padStart(4, '0');
-}
-function sampleQris() {
-  const account = tlv('00','ID.CO.QRIS.WWW') + tlv('02','ID123456789');
-  const body = tlv('00','01') + tlv('01','12') + tlv('51',account) + tlv('52','5812') +
-    tlv('53','360') + tlv('54','28000.00') + tlv('58','ID') + tlv('59','KOPI TUKU') + tlv('60','JAKARTA') + '6304';
-  return body + crc16(body);
-}
 (async () => {
   const browser = await chromium.launch({ headless:true, args:['--no-sandbox'] });
   try {
@@ -108,13 +92,13 @@ function sampleQris() {
     await page.setViewportSize({width:390,height:844});
     await nav('Ringkasan');
     await page.locator('.mobile-fab').click();
-    await dialog.getByRole('button',{name:'Scan QRIS'}).click();
-    const png = await QRCode.toBuffer(sampleQris(),{width:600,margin:4});
-    await dialog.locator('#qr-image').setInputFiles({name:'qris.png',mimeType:'image/png',buffer:png});
-    await dialog.getByText('CRC VALID · QRIS').waitFor({timeout:20000});
-    assert.equal(await dialog.locator('#qr-account').count(),0);
-    await dialog.getByRole('button',{name:'Simpan pending'}).click();
-    await dialog.waitFor({state:'hidden'});
+    assert.equal(await dialog.locator('[data-action=scan]').count(),0);
+    await page.evaluate(()=>{
+      const key='saku-harian-v1',state=JSON.parse(localStorage.getItem(key)),now=new Date().toISOString();
+      state.transactions.push({id:'legacy-qr-fixture',accountId:'',destinationAccountId:'',type:'expense',merchant:'KOPI TUKU',amount:28000,date:now,categoryId:'food',confidence:1,source:'qris_scan',sources:['qris_scan'],status:'pending',reviewReason:'pending',note:'',externalRef:'',createdAt:now,updatedAt:now});
+      localStorage.setItem(key,JSON.stringify(state));
+    });
+    await page.reload();
     state = await getState();assert.equal(state.transactions.length,4);assert.equal(state.transactions[3].status,'pending');assert.equal(state.transactions[3].accountId,'');
     await nav('Grafik');assert.match(await page.locator('.graph-donut-center').textContent(),/60\.000/);
     await nav('Transaksi');

@@ -71,7 +71,7 @@ const url='https://appassets.androidplatform.net/index.html';
         assert.match(await page.getByRole('button',{name:'Lihat transaksi Belum dibayar'}).textContent(),/Pending/);
         assert.match(await page.locator('.compact-day-heading').last().textContent(),/Pengeluaran: 90\.000/);
         await page.getByRole('button',{name:'Lihat transaksi Sarapan'}).click();
-        assert.equal(await dialog.locator('[name=amount]').inputValue(),'90000');await back();
+        assert.equal(await dialog.locator('[name=amount]').inputValue(),'Rp 90.000');await back();
         assert.equal(await page.locator('[data-dashboard-month]').inputValue(),'06');
         await page.getByRole('button',{name:'Lihat semua',exact:false}).click();
         assert.equal(await nav.locator('.nav-item.active').getAttribute('data-view'),'transactions');
@@ -83,7 +83,7 @@ const url='https://appassets.androidplatform.net/index.html';
         assert.equal(await nav.locator('.nav-item.active').getAttribute('data-view'),view);
         assert.equal(await navButton(name).getAttribute('aria-current'),'page');
         await fab.click();assert.equal(await dialog.locator('form').getAttribute('data-form'),'category-picker');
-        await fab.waitFor({state:'hidden'});assert.equal(await dialog.getByRole('button',{name:'Scan QRIS'}).count(),1);
+        await fab.waitFor({state:'hidden'});assert.equal(await dialog.getByRole('button',{name:'Scan QRIS'}).count(),0);
         await back();await dialog.waitFor({state:'hidden'});await fab.waitFor({state:'visible'});
         assert.equal(await nav.locator('.nav-item.active').getAttribute('data-view'),view);
       }

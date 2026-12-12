@@ -1,4 +1,4 @@
-/* versi awal phase 1 navigation contract in Chromium with a mocked Android bridge.
+/* beta10 phase 1 navigation contract in Chromium with a mocked Android bridge.
    Not an Android WebView, installer, or real-device test. */
 const {chromium}=require('playwright');
 const fs=require('node:fs');

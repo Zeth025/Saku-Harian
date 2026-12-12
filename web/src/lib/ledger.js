@@ -1,6 +1,7 @@
 import { categorize, normalizeMerchant, allCategories } from './categories.js';
 import { isThisMonth } from './format.js';
-export const STORAGE_KEY = 'saku-harian-v1';
+import { readSavedLedger, storageRecovery } from './storage.js';
+export { STORAGE_KEY, persist } from './storage.js';
 export const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 export function emptyState() { return { version: 1, demo: false, accounts: [], transactions: [], budgets: {}, generalBudgets:{month:{},year:{}}, customCategories:[], rules: [], goals: [], bills: [] }; }
 function demoDate(offset, hour = 12) { const d = new Date(); d.setDate(Math.max(1, d.getDate() - offset)); d.setHours(hour, 15, 0, 0); return d.toISOString(); }
@@ -22,16 +23,9 @@ export function demoState() {
   return state;
 }
 export function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY); if (!raw) return demoState();
-    const data = JSON.parse(raw);
-    if (data?.version !== 1 || !Array.isArray(data.accounts) || !Array.isArray(data.transactions) || !Array.isArray(data.rules) || !Array.isArray(data.goals) || !data.budgets || typeof data.budgets !== 'object') throw new Error('Data tersimpan tidak valid');
-    return data;
-  } catch (error) { console.warn('Penyimpanan tidak dapat dibaca:', error.message); const state = emptyState(); state.storageError = true; return state; }
-}
-export function persist(state) {
-  const copy = { ...state }; delete copy.storageError;
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(copy)); return true; } catch { return false; }
+  const data = readSavedLedger();
+  if (data) return data;
+  return storageRecovery() ? {...emptyState(),storageError:true} : demoState();
 }
 export function accountBalance(state, accountId) {
   const account = state.accounts.find(a => a.id === accountId); if (!account) return 0;

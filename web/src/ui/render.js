@@ -230,7 +230,11 @@ function planningCards(state) {
     </div>
   </section>`;
 }
-export function renderApp(state, ui, appearance = {}) {
+export function renderApp(state, ui, appearance = {}, recovery = null) {
+  if(recovery) {
+    const corrupt=recovery.kind==='corrupt';
+    return `<main class="storage-recovery card"><span class="section-kicker">PEMULIHAN DATA</span><h1>${corrupt?'Data belum bisa dibaca':'Penyimpanan tidak bisa diakses'}</h1><p>${corrupt?'Pencatatan dinonaktifkan sementara agar data asli tidak tertimpa.':'Pencatatan dinonaktifkan. Coba buka ulang aplikasi setelah penyimpanan kembali tersedia.'}</p><p>${corrupt?(recovery.copied?'Salinan data mentah tersimpan di perangkat.':'Salinan belum dapat disimpan, tetapi data asli tidak ditimpa.'):''}</p><div class="planning-actions">${corrupt?'<button type="button" class="button white" data-action="export-recovery">Ekspor data mentah</button><button type="button" class="button yellow" data-action="restore-json">Pulihkan cadangan JSON</button>':''}<button type="button" class="button white" data-action="retry-storage">Coba lagi</button></div>${corrupt?'<p class="form-help">Ekspor mentah bukan cadangan siap impor dan bisa berisi data pribadi. Simpan di tempat aman.</p>':''}</main><div id="toast" class="toast" role="status" aria-live="polite"></div>`;
+  }
   const count=reviewItems(state).length, title = ui.view==='review' ? 'Tinjau' : NAV.find(n=>n[0]===ui.view)?.[2] || 'Ringkasan';
   const compact = appearance.layout==='compact' || appearance.layout==='web3';
   const content = ({ dashboard:s=>compact?compactDashboard(s,ui,appearance.layout,appearance.palette):dashboard(s), transactions:s=>transactionsView(s,ui), budgets:s=>budgetsView(s,ui), charts:s=>graphPage(s,ui), review:reviewView })[ui.view]?.(state) || dashboard(state);

@@ -25,7 +25,7 @@ test('preferences persist across reads; malformed preferences fall back safely',
   assert.deepEqual(readAppearance(s),DEFAULT_APPEARANCE);
   assert.equal(saveAppearance({setItem(){throw Error('blocked')}},{mode:'dark',palette:'sky'}),false);
 });
-test('preferensi versi awal tanpa layout menjadi Neo tanpa mengubah tema atau aksen', () => {
+test('preferensi beta09 tanpa layout menjadi Neo tanpa mengubah tema atau aksen', () => {
   const s=storage();
   s.setItem(APPEARANCE_KEY,JSON.stringify({mode:'dark',palette:'sky'}));
   assert.deepEqual(readAppearance(s),{mode:'dark',palette:'sky',swipeHintSeen:false,layout:'bold'});
@@ -34,7 +34,7 @@ test('preferensi versi awal tanpa layout menjadi Neo tanpa mengubah tema atau ak
   assert.equal(normalizeAppearance({layout:'compact'}).layout,'compact');
 });
 
-test('versi awal style ids map to Neo/Hifi; Web 3 and other preferences persist', () => {
+test('beta10 style ids map to Neo/Hifi; Web 3 and other preferences persist', () => {
   const s=storage();
   for (const layout of ['bold','compact','web3']) {
     const prefs={mode:'dark',palette:'sky',swipeHintSeen:true,layout};

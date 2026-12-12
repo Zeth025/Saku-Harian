@@ -9,7 +9,7 @@ export const DEFAULT_APPEARANCE = Object.freeze({mode:'system',palette:'sun',swi
 export function normalizeAppearance(value) {
   const mode = ['system','light','dark'].includes(value?.mode) ? value.mode : DEFAULT_APPEARANCE.mode;
   const palette = Object.prototype.hasOwnProperty.call(PALETTES,value?.palette) ? value.palette : DEFAULT_APPEARANCE.palette;
-  // Keep versi awal's stored values: Bold → Neo and Ringkas → Hifi.
+  // Keep beta10's stored values: Bold → Neo and Ringkas → Hifi.
   const layout = ['compact','web3'].includes(value?.layout) ? value.layout : 'bold';
   return {mode,palette,swipeHintSeen:value?.swipeHintSeen === true,layout};
 }

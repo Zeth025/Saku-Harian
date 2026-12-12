@@ -97,7 +97,7 @@ test('grid transaksi mengikuti urutan referensi dan menyembunyikan hanya dua iko
   assert.equal(category('uncategorized',s).name,'Belum dikategorikan');
 });
 
-test('kategori Buah buatan versi awal tidak tertukar dengan Buah bawaan di grid, backup atau CSV',()=>{
+test('kategori Buah buatan beta07 tidak tertukar dengan Buah bawaan di grid, backup atau CSV',()=>{
   const s=emptyState();
   const oldFruit={id:'custom-fruit-old',name:'Buah',type:'expense',color:'#42C96B',icon:'carrot'};
   const reserved={id:'custom-other-fruit',name:'Buah (bawaan)',type:'expense',color:'#FF6B70',icon:'gift'};
@@ -118,6 +118,6 @@ test('kategori Buah buatan versi awal tidak tertukar dengan Buah bawaan di grid,
   const recovered=prepareCSV(parseCSV(exportCSV(s)),s);
   assert.equal(recovered.errors.length,0);
   for(const t of s.transactions)assert.equal(recovered.valid.find(x=>x.merchant===t.merchant).categoryId,t.categoryId);
-  const oldCsv='tanggal,jenis,jumlah,merchant,kategori\n2026-04-15,pengeluaran,3000,Asal versi awal,Buah';
+  const oldCsv='tanggal,jenis,jumlah,merchant,kategori\n2026-04-15,pengeluaran,3000,Asal beta07,Buah';
   assert.equal(prepareCSV(parseCSV(oldCsv),s).valid[0].categoryId,oldFruit.id);
 });

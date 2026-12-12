@@ -20,7 +20,7 @@ export function validateBackup(x) {
       !x.budgets || typeof x.budgets !== 'object' || Array.isArray(x.budgets)) {
     throw new Error('Struktur cadangan tidak didukung.');
   }
-  // Optional fields keep version-1 backups from versi awal valid.
+  // Optional fields keep version-1 backups from beta01–beta06 valid.
   const categoryIds=new Set(CATEGORIES.map(c=>c.id));
   if (x.customCategories !== undefined) {
     if (!Array.isArray(x.customCategories) || x.customCategories.length>200) bad('Kategori');

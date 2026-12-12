@@ -1,32 +1,42 @@
 # Saku Harian
 
-Saku Harian adalah aplikasi Android berbahasa Indonesia untuk mencatat pemasukan dan pengeluaran, mengatur batas belanja harian, serta merencanakan tagihan dan tabungan. Data tersimpan lokal; aplikasi tidak membutuhkan akun atau koneksi ke bank dan e-wallet.
+Saku Harian adalah aplikasi Android berbahasa Indonesia untuk mencatat pemasukan dan pengeluaran, mengatur jatah belanja harian, dan merencanakan tagihan serta tabungan. Catatan disimpan di perangkat, tanpa akun dan tanpa koneksi ke bank atau e-wallet. Pencatatan tetap bisa dipakai tanpa internet.
 
-**Versi sumber: 1.0.0** · Android 8.0 atau lebih baru.
+**Versi 1.0.0** · Android 8.0 atau lebih baru · [Unduh APK resmi](https://saku-harian-updates.vercel.app/releases/Saku-Harian-Android-1.0.0.apk)
 
-## Fitur
+<img src="docs/images/saku-harian-ringkasan.png" alt="Tampilan Ringkasan aplikasi Saku Harian" width="340">
 
-- Transaksi dengan kategori bawaan atau kustom, keypad rupiah, dan opsi urungkan penghapusan.
-- Anggaran bulanan dan sisa jatah harian, jadwal tagihan, serta target nabung.
-- Grafik bulanan dan insight kenaikan pengeluaran yang bisa dibuka ke daftar transaksi.
-- Pemindaian QRIS untuk pencatatan, ekspor CSV, dan cadangan JSON.
-- Tampilan Neo, Hifi, dan Web 3.
+## Yang baru di 1.0.0
+
+- **Perlindungan data lokal.** Jika catatan tidak bisa dibaca, aplikasi memblokir perubahan biasa agar data lama tidak tertimpa. Bila data masih bisa diakses, pengguna dapat mengekspor salinan mentah untuk disimpan atau memulihkan cadangan JSON yang valid setelah mengonfirmasi penggantian data. File mentah bukan cadangan yang bisa langsung diimpor.
+- **Pemindaian QRIS sementara tidak tersedia.** Pemindaian dari kamera, unggah gambar QR, dan tempel kode QR tidak ada di versi ini. Aplikasi tidak lagi meminta izin kamera. Catatan QRIS lama, antrean tinjauan, dan pencocokan lewat impor CSV tetap didukung.
+
+## Fitur utama
+
+- **Catat transaksi:** pemasukan dan pengeluaran, kategori bawaan atau kustom, keypad yang langsung memformat rupiah, serta opsi urungkan setelah menghapus transaksi.
+- **Atur anggaran:** jatah dasar harian dihitung dari anggaran bulanan dibagi jumlah hari kalender dalam bulan tersebut. Pengeluaran hari ini langsung mengurangi jatah hari ini.
+- **Rencanakan keuangan:** kelola jadwal tagihan dan pantau target tabungan.
+- **Tinjau pengeluaran:** grafik bulanan dan insight perubahan pengeluaran yang bisa dibuka ke daftar transaksi terkait.
+- **Kelola data dan tampilan:** impor dan ekspor CSV, cadangkan dan pulihkan data lewat JSON, serta pilih tampilan Neo, Hifi, atau Web 3.
+
+## Cara memperbarui
+
+Jika sudah memakai APK resmi, cadangkan catatan sebagai JSON, lalu pilih **Setelan → Periksa pembaruan**. Pasang pembaruan di atas aplikasi lama; jangan uninstall aplikasi sebelumnya. APK debug hasil build sendiri menggunakan tanda tangan yang berbeda dan tidak bisa menimpa APK resmi.
 
 ## Build dan tes
 
-Butuh Node.js 20+, JDK 17, serta Android SDK API 35.
+Prasyarat: Node.js 20+, JDK 17, dan Android SDK API 35.
 
 ```sh
 cd web
 npm ci
+npm run lint
 npm test
 npm run build
 npx playwright install chromium
 npm run test:e2e
 cd ../android
-./gradlew :app:assembleDebug
+bash gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
-`web/src/` berisi antarmuka dan logika aplikasi. `android/` berisi pembungkus WebView dan integrasi Android. Lisensi dependensi dan aset ada di `docs/` dan folder aset Android.
-
-Android menggunakan angka internal `versionCode` yang terpisah dari label versi. Jangan menurunkannya untuk pembaruan yang akan menimpa instalasi lama. APK debug dari repo ini tidak memakai kunci penandatanganan distribusi. Tidak ada APK rilis, kredensial, atau konfigurasi CI privat di snapshot ini.
+`web/src/` berisi antarmuka dan logika aplikasi. Build web menghasilkan `android/app/src/main/assets/index.html`, yang dimuat oleh WebView di proyek `android/`. Tes browser menggunakan tiruan jembatan Android; tes ini tidak menggantikan uji pemasangan di perangkat. Lihat [komponen pihak ketiga](docs/THIRD_PARTY.md) untuk informasi lisensi.

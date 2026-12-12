@@ -1,7 +1,8 @@
+import { installRupiahKeypad } from './ui/rupiah-keypad.js';
+import { createPlanningDialogs } from './ui/planning-dialogs.js';
+import { rawRecoveryData, restoreConfirmedBackup, storageRecovery } from './lib/storage.js';
 import { billReference, monthlyBills } from './lib/planning.js';
 import { categoryIcon } from "./ui/category-icons.js";
-import jsQR from 'jsqr';
-window.jsQR = jsQR;
 import { renderApp, NAV } from './ui/render.js';
 import { updateHifiScenery } from './ui/illustrations.js';
 import { icon } from './ui/icons.js';
@@ -10,9 +11,9 @@ import { esc, money, localDateTime, parseRupiah, download } from './lib/format.j
 import { emptyState, loadState, persist, uid, addTransaction, learnCategory, reclassifyUncategorized, confirmTransfer, mergeDuplicate, refreshPending, fallbackReviewReason, isNotification } from './lib/ledger.js';
 import { monthKey, parseMonth, shiftMonth, spendingIncrease } from './lib/charts.js';
 import { budgetSummary, periodKey, periodLabel, setGeneralBudget } from './lib/budgets.js';
-import { swipeStep, adjacentView } from './lib/gestures.js';
+import { installNavSwipe } from './ui/nav-swipe.js';
+import { installIconFeedback, reduceMotion } from './ui/icon-feedback.js';
 import { parseCSV, prepareCSV, exportCSV, CSV_TEMPLATE } from './lib/csv.js';
-import { parseQris } from './lib/qris.js';
 import { validateBackup } from './lib/backup.js';
 import { PALETTES, DEFAULT_APPEARANCE, readAppearance, saveAppearance, resolveTheme } from './lib/appearance.js';
 
@@ -26,10 +27,6 @@ let pickerReturnDraft = null;
 // Selection of the form we came from, even while the picker changes type tabs.
 let pickerOrigin = null;
 let importPreview = null;
-let scannedQris = null;
-let cameraStream = null;
-let scanFrame = null;
-let scannerBackend = null;
 let toastTimer;
 let appearance;
 try { appearance = readAppearance(window.localStorage); } catch { appearance = {...DEFAULT_APPEARANCE}; }
@@ -85,7 +82,7 @@ refreshPending(state);
 const reclassifiedOnLoad = state.storageError ? 0 : reclassifyUncategorized(state);
 if (!state.storageError && !persist(state)) state.storageError = true;
 
-function render() { root.innerHTML = renderApp(state, ui, appearance); }
+function render() { root.innerHTML = renderApp(state, ui, appearance, storageRecovery()); }
 function save() { state.storageError = !persist(state); render(); }
 function toast(message) { const el=document.querySelector('#toast'); if(!el) return; el.textContent=message; el.classList.add('visible'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('visible'), 3800); }
 let deletionUndo=null, undoTimer;
@@ -114,13 +111,12 @@ function undoDeletion(){
   if(!persist(staged))throw new Error('Gagal mengurungkan penghapusan. Coba lagi.');
   state=staged;clearDeletionUndo();render();toast('Transaksi dipulihkan.');
 }
-function stopCamera() { if (scanFrame) cancelAnimationFrame(scanFrame); scanFrame=null; if(cameraStream) cameraStream.getTracks().forEach(t=>t.stop()); cameraStream=null; }
 function syncDialogState() { document.documentElement.classList.toggle('dialog-open', dialog.open); }
-function closeDialog() { stopCamera(); transactionDraft=null;pickerReturnDraft=null;pickerOrigin=null;pickerMode='start'; if (dialog.open) dialog.close(); syncDialogState(); }
+function closeDialog() {  transactionDraft=null;pickerReturnDraft=null;pickerOrigin=null;pickerMode='start'; if (dialog.open) dialog.close(); syncDialogState(); }
 dialog.addEventListener('close', () => {
   // A queued close event from the previous dialog must not tear down a newly
   // opened picker/scanner if the user reopens it immediately.
-  if (!dialog.open) { stopCamera(); dialog.classList.remove('category-screen'); }
+  if (!dialog.open) {  dialog.classList.remove('category-screen'); }
   syncDialogState();
 });
 dialog.addEventListener('cancel', event => {
@@ -128,69 +124,10 @@ dialog.addEventListener('cancel', event => {
   if(form==='category-picker'){event.preventDefault();backFromCategoryPicker();}
   else if(form==='category-create'){event.preventDefault();categoryPicker();}
   else if(form==='transaction' && !dialog.querySelector('[name=id]')?.value){event.preventDefault();backFromNewTransaction();}
-  else {transactionDraft=null;pickerReturnDraft=null;pickerOrigin=null;stopCamera();}
+  else {transactionDraft=null;pickerReturnDraft=null;pickerOrigin=null;}
 });
-const rupiahFields = 'input[inputmode="numeric"][name="amount"],input[inputmode="numeric"][name="target"],input[inputmode="numeric"][name="saved"]';
-function formatAmountField(input, preserveCaret=false) {
-  if (!input.value.trim() || /^rp\.?\s*$/i.test(input.value)) {input.value='';return;}
-  const value=parseRupiah(input.value);
-  if(value===null||value<0)return; // Preserve invalid text so form validation can explain it.
-  const right=preserveCaret ? input.value.slice(input.selectionStart ?? input.value.length).replace(/\D/g,'').length : 0;
-  input.value=money(value);
-  if(preserveCaret){
-    let i=input.value.length,n=right;
-    while(i>0&&n){i--;if(/\d/.test(input.value[i]))n--;}
-    input.setSelectionRange(i,i);
-  }
-}
-function installRupiahKeypad(form) {
-  const fields=[...form.querySelectorAll(rupiahFields)];
-  if(!fields.length)return;
-  const keypad=document.createElement('section');
-  keypad.className='rupiah-keypad';keypad.hidden=true;keypad.setAttribute('aria-label','Keypad rupiah');
-  const id='rupiah-keypad';keypad.id=id;
-  keypad.innerHTML=`<div class="rupiah-keypad-head"><strong>Keypad rupiah</strong><output aria-live="polite"></output></div><div class="rupiah-keypad-grid">${[1,2,3,4,5,6,7,8,9,'00',0,'backspace'].map(k=>`<button type="button" data-key="${k}" ${k==='backspace'?'aria-label="Hapus satu angka"':''}>${k==='backspace'?'⌫':k}</button>`).join('')}</div><div class="rupiah-keypad-actions"><button type="button" data-key="native" class="button white small">Keyboard HP</button><button type="button" data-key="done" class="button yellow small">Selesai</button></div>`;
-  let active=null;
-  const update=()=>{keypad.querySelector('output').textContent=active?.value||money(0);};
-  const hide=(returnFocus=false)=>{keypad.hidden=true;active?.setAttribute('aria-expanded','false');if(returnFocus)active?.focus({preventScroll:true});};
-  function show(input){
-    if(active!==input)hide();
-    active=input;input.setAttribute('inputmode','none');input.setAttribute('aria-expanded','true');
-    (input.closest('.field')||input).after(keypad);keypad.hidden=false;update();
-    keypad.scrollIntoView({block:'nearest'});
-  }
-  for(const input of fields){
-    formatAmountField(input);
-    input.setAttribute('inputmode','none');input.setAttribute('aria-controls',id);input.setAttribute('aria-expanded','false');
-    input.addEventListener('click',()=>{if(input.inputMode!=='numeric')show(input);});
-    input.addEventListener('keydown',event=>{
-      if(event.key==='ArrowDown'&&!event.altKey){event.preventDefault();show(input);keypad.querySelector('button')?.focus();}
-    });
-    input.addEventListener('input',event=>{
-      if(!event.isComposing)formatAmountField(input,true);
-      if(input===active)update();
-    });
-    input.addEventListener('blur',()=>formatAmountField(input));
-  }
-  form.addEventListener('focusin',event=>{
-    if(active && event.target!==active && !keypad.contains(event.target))hide();
-  });
-  keypad.addEventListener('click',event=>{
-    const key=event.target.closest('button[data-key]')?.dataset.key;
-    if(!key||!active)return;
-    if(key==='done'){hide(true);return;}
-    if(key==='native'){hide();active.setAttribute('inputmode','numeric');active.blur();active.focus();active.setSelectionRange(active.value.length,active.value.length);return;}
-    const existing=parseRupiah(active.value);
-    const digits=existing===null?'':String(Math.max(0,existing));
-    const next=key==='backspace'?digits.slice(0,-1):digits+key;
-    if(next && (next.length>16 || Number(next)>9_000_000_000_000))return;
-    active.value=next?money(Number(next)):'';
-    active.dispatchEvent(new Event('input',{bubbles:true}));update();
-  });
-}
-
 function openDialog(title, kicker, body, actions, form = 'none', closeAction = 'close') {
-  stopCamera();
+
   dialog.classList.remove('category-screen');
   dialog.setAttribute('aria-label', title);
   dialog.innerHTML=`<form data-form="${esc(form)}" novalidate><div class="modal-head"><div><span class="section-kicker">${kicker}</span><h2>${title}</h2></div><button class="modal-close" type="button" data-action="${esc(closeAction)}" aria-label="${closeAction==='close'?'Tutup':'Kembali'}">${icon('close',20)}</button></div><div class="modal-body"><div class="form-error" role="alert"></div>${body}</div><div class="modal-actions">${actions}</div></form>`;
@@ -243,31 +180,7 @@ function planningCommit(staged, message) {
   if (!persist(staged)) throw new Error('Gagal menyimpan. Data lama tidak diubah.');
   state=staged;render();toast(message);
 }
-function billsDialog() {
-  const items=monthlyBills(state).map(b => `<li><div><b>${esc(b.name)}</b><small>${money(b.amount)} · ${b.paid?'Sudah dicatat bulan ini':`${b.days<0?'Lewat jatuh tempo · ':''}Jatuh tempo ${b.due.getDate()}`}</small></div><div class="planning-actions">${b.paid?'':`<button type="button" class="button white small" data-action="pay-bill" data-id="${esc(b.id)}">Catat pembayaran</button>`}<button type="button" class="button white small" data-action="edit-bill" data-id="${esc(b.id)}">Edit</button></div></li>`).join('');
-  openDialog('Tagihan &amp; Langganan','JADWAL BULANAN',`${items?`<ul class="planning-list">${items}</ul>`:'<p>Belum ada jadwal tagihan.</p>'}<p class="form-help">Tanggal 29–31 mengikuti hari terakhir jika bulan lebih pendek. Pengingat tampil di Ringkasan, bukan notifikasi HP.</p>`,`${cancelButton}<button type="button" class="button yellow" data-action="edit-bill">Tambah tagihan</button>`);
-}
-function editBillDialog(id) {
-  const bill=(state.bills||[]).find(b=>b.id===id);
-  const options=expenseCategories(state).map(c=>`<option value="${esc(c.id)}" ${c.id===(bill?.categoryId||'bills')?'selected':''}>${esc(c.name)}</option>`).join('');
-  openDialog(bill?'Edit tagihan':'Tambah tagihan','BERULANG SETIAP BULAN',`<input type="hidden" name="id" value="${esc(bill?.id||'')}">${field('Nama',`<input name="name" maxlength="80" value="${esc(bill?.name||'')}" required>`)}${field('Nominal (Rp)',`<input name="amount" inputmode="numeric" value="${bill?.amount||''}" required>`)}${field('Tanggal jatuh tempo (1–31)',`<input name="day" type="number" min="1" max="31" value="${bill?.day||1}" required>`)}${field('Kategori',`<select name="categoryId">${options}</select>`)}`,`${bill?`<button type="button" class="button white danger" data-action="delete-bill" data-id="${esc(bill.id)}">Hapus jadwal</button>`:''}${cancelButton}${actionButton('Simpan jadwal')}`,'plan-bill');
-}
-function payBillDialog(id) {
-  const bill=monthlyBills(state).find(b=>b.id===id && !b.paid);
-  if(!bill) return billsDialog();
-  openDialog('Catat pembayaran','KONFIRMASI PENGELUARAN',`<p>Catat hanya jika tagihan <b>${esc(bill.name)}</b> bulan ini benar-benar sudah dibayar.</p><input type="hidden" name="id" value="${esc(bill.id)}"><input type="hidden" name="month" value="${periodKey('month')}">${field('Nominal dibayar (Rp)',`<input name="amount" inputmode="numeric" value="${bill.amount}" required>`)}${field('Tanggal pembayaran',`<input type="datetime-local" name="date" value="${localDateTime(new Date())}" required>`)}`,`${cancelButton}${actionButton('Konfirmasi pembayaran')}`,'pay-plan-bill');
-}
-function goalsDialog() {
-  const items=state.goals.map(g=>`<li><div><b>${esc(g.name)}</b><small>${money(g.saved)} / ${money(g.target)}${g.saved>=g.target?' · Tercapai':''}</small><progress aria-label="Progres ${esc(g.name)}" value="${Math.min(g.saved,g.target)}" max="${g.target}"></progress></div><div class="planning-actions"><button type="button" class="button white small" data-action="deposit-goal" data-id="${esc(g.id)}">Catat setoran</button><button type="button" class="button white small" data-action="edit-goal" data-id="${esc(g.id)}">Edit</button></div></li>`).join('');
-  openDialog('Target Nabung','PROGRES TABUNGAN',`${items?`<ul class="planning-list">${items}</ul>`:'<p>Belum ada target nabung.</p>'}<p class="form-help">Ini hanya pencatat progres. Setoran tidak membuat transaksi atau memindahkan uang.</p>`,`${cancelButton}<button type="button" class="button yellow" data-action="edit-goal">Tambah target</button>`);
-}
-function goalEditor(id, deposit=false) {
-  const g=state.goals.find(v=>v.id===id);
-  if(deposit&&!g) return goalsDialog();
-  const fields=deposit?`<p>Setoran untuk <b>${esc(g.name)}</b> hanya menambah progres.</p>${field('Setoran (Rp)','<input name="amount" inputmode="numeric" required>')}`:`${field('Nama target',`<input name="name" maxlength="80" value="${esc(g?.name||'')}" required>`)}${field('Target (Rp)',`<input name="amount" inputmode="numeric" value="${g?.target||''}" required>`)}`;
-  openDialog(deposit?'Catat setoran':g?'Edit target':'Tambah target','TARGET NABUNG',`<input type="hidden" name="id" value="${esc(g?.id||'')}">${fields}`,`${g&&!deposit?`<button type="button" class="button white danger" data-action="delete-goal" data-id="${esc(g.id)}">Hapus target</button>`:''}${cancelButton}${actionButton(deposit?'Simpan setoran':'Simpan target')}`,deposit?'deposit-plan-goal':'plan-goal');
-}
-
+const {billsDialog,editBillDialog,payBillDialog,goalsDialog,goalEditor}=createPlanningDialogs({getState:()=>state,openDialog,field,cancelButton,actionButton});
 function beginTransaction() {
   transactionDraft={id:'',type:'expense',amount:'',merchant:'',categoryId:'',date:localDateTime(new Date()),note:''};
   pickerMode='start';pickerReturnDraft=null;pickerOrigin=null;categoryPicker();
@@ -340,8 +253,8 @@ function categoryPicker() {
   const lockedExpense=old?.source==='qris_scan' && old.status!=='confirmed';
   const item=c=>`<button class="category-choice" type="button" data-action="pick-category" data-id="${esc(c.id)}" aria-pressed="${selected===c.id}"><span class="category-choice-icon" ${c.custom?`style="background:${categoryHex(c)};color:#11141B"`:''}>${categoryIcon(c.icon,27)}</span><span>${esc(c.id==='transfer-out'?c.short:c.name)}</span></button>`;
   const options=transactionCategories(state,type).map(item).join('');
-  stopCamera();dialog.classList.add('category-screen');dialog.setAttribute('aria-label','Pilih objek transaksi');
-  dialog.innerHTML=`<form data-form="category-picker" novalidate><header class="picker-screen-head"><div class="picker-title-row"><button type="button" class="picker-back" data-action="category-back">${pickerMode==='form'?'Kembali':'Batalkan'}</button><h2>Tambahkan</h2><button type="button" class="picker-scan" data-action="scan" aria-label="Scan QRIS" title="Scan QRIS">${icon('scan',22)}</button></div><div class="picker-types" role="group" aria-label="Jenis transaksi"><button type="button" data-action="picker-type" data-value="expense" aria-pressed="${type==='expense'}">Pengeluaran</button><button type="button" data-action="picker-type" data-value="income" aria-pressed="${type==='income'}" ${lockedExpense?'disabled title="QRIS pending tetap pengeluaran"':''}>Pemasukan</button></div></header><div class="picker-screen-content"><div class="form-error" role="alert"></div><div class="category-choice-grid" aria-label="Objek ${type==='income'?'pemasukan':'pengeluaran'}" data-no-swipe>${options}<button class="category-choice category-create-tile" type="button" data-action="create-category" aria-label="Pengaturan: tambah objek"><span class="category-choice-icon">${icon('plus',28)}</span><span>Pengaturan</span></button></div><button class="picker-auto" type="button" data-action="pick-category" data-id="auto">Gunakan saran otomatis</button></div></form>`;
+  dialog.classList.add('category-screen');dialog.setAttribute('aria-label','Pilih objek transaksi');
+  dialog.innerHTML=`<form data-form="category-picker" novalidate><header class="picker-screen-head"><div class="picker-title-row"><button type="button" class="picker-back" data-action="category-back">${pickerMode==='form'?'Kembali':'Batalkan'}</button><h2>Tambahkan</h2></div><div class="picker-types" role="group" aria-label="Jenis transaksi"><button type="button" data-action="picker-type" data-value="expense" aria-pressed="${type==='expense'}">Pengeluaran</button><button type="button" data-action="picker-type" data-value="income" aria-pressed="${type==='income'}" ${lockedExpense?'disabled title="QRIS pending tetap pengeluaran"':''}>Pemasukan</button></div></header><div class="picker-screen-content"><div class="form-error" role="alert"></div><div class="category-choice-grid" aria-label="Objek ${type==='income'?'pemasukan':'pengeluaran'}" data-no-swipe>${options}<button class="category-choice category-create-tile" type="button" data-action="create-category" aria-label="Pengaturan: tambah objek"><span class="category-choice-icon">${icon('plus',28)}</span><span>Pengaturan</span></button></div><button class="picker-auto" type="button" data-action="pick-category" data-id="auto">Gunakan saran otomatis</button></div></form>`;
   if(!dialog.open)dialog.showModal();syncDialogState();dialog.scrollTop=0;
 }
 function choosePickerType(type) {
@@ -468,165 +381,24 @@ function settingsDialog() {
   const colors = Object.entries(PALETTES).map(([value,p]) => `<button class="palette-choice" type="button" data-action="appearance-palette" data-value="${value}" aria-pressed="${appearance.palette===value}"><span class="palette-swatch" style="background:${p.color}"></span><span>${p.label}</span><b class="palette-check" aria-hidden="true">✓</b></button>`).join('');
   const body = `<section class="settings-group" aria-labelledby="appearance-title"><div class="settings-heading"><span class="settings-icon">${icon('eye',19)}</span><div><h3 id="appearance-title">Tampilan</h3><p>Sesuaikan suasana aplikasi.</p></div></div><p class="settings-label">GAYA TAMPILAN</p><div class="layout-choices" role="group" aria-label="Gaya tampilan">${layouts}</div><p class="settings-label">TEMA</p><div class="appearance-choices" role="group" aria-label="Tema">${modes}</div><p class="settings-label">WARNA AKSEN</p><div class="palette-choices" role="group" aria-label="Warna aksen">${colors}</div></section>
   <section class="settings-group" aria-labelledby="updates-title"><div class="settings-heading"><span class="settings-icon">${icon('refresh',19)}</span><div><h3 id="updates-title">Pembaruan aplikasi</h3><p>Versi terpasang: <b>${esc(installedVersion())}</b></p></div></div><div id="update-status" class="update-status" role="status" aria-live="polite"></div><div class="settings-buttons"><button class="button white small" type="button" data-action="check-update">${icon('refresh',16)} Periksa pembaruan</button><button class="button yellow small" type="button" data-action="install-update" hidden>${icon('download',16)} Unduh &amp; pasang</button></div><p class="settings-footnote">Pemeriksaan memerlukan internet. Android meminta konfirmasi sebelum memasang; cadangkan data terlebih dahulu.</p></section>
-  <section class="settings-group" aria-labelledby="privacy-title"><div class="settings-heading"><span class="settings-icon">${icon('shield',19)}</span><div><h3 id="privacy-title">Privasi &amp; data</h3><p>Datamu tetap di perangkat.</p></div></div><div class="settings-list"><p><b>Tersimpan secara lokal, belum terenkripsi.</b> Data tidak tersinkron otomatis ke web atau perangkat lain. Uninstall atau hapus data aplikasi dapat menghapus semuanya.</p><p><b>Pembaruan saja memakai internet.</b> Pemeriksaan menghubungi server pembaruan dan tidak mengirim transaksi, akun, atau cadangan. Server dapat melihat alamat IP koneksi.</p><p><b>Transaksi dicatat manual tanpa akun.</b> Data akun dan saldo awal dari versi sebelumnya tetap disimpan dalam cadangan, tetapi menunya disembunyikan. Aplikasi tidak meminta password, PIN, OTP, CVV, atau nomor rekening lengkap; kamera hanya untuk memindai QRIS.</p><p><b>Cadangkan secara rutin.</b> Simpan JSON di tempat aman. Pulihkan di Saku Harian Android versi ini atau lebih baru; aplikasi web belum mendukung pemulihan JSON.</p></div><div class="settings-buttons data-buttons"><button class="button white small" type="button" data-action="import">${icon('upload',16)} Impor CSV</button><button class="button yellow small" type="button" data-action="backup">${icon('download',16)} Cadangkan JSON</button><button class="button white small" type="button" data-action="restore-json">${icon('upload',16)} Pulihkan JSON</button><button class="button white small" type="button" data-action="clear-all">${icon('trash',16)} Hapus semua data</button></div></section>`;
+  <section class="settings-group" aria-labelledby="privacy-title"><div class="settings-heading"><span class="settings-icon">${icon('shield',19)}</span><div><h3 id="privacy-title">Privasi &amp; data</h3><p>Datamu tetap di perangkat.</p></div></div><div class="settings-list"><p><b>Tersimpan secara lokal, belum terenkripsi.</b> Data tidak tersinkron otomatis ke web atau perangkat lain. Uninstall atau hapus data aplikasi dapat menghapus semuanya.</p><p><b>Pembaruan saja memakai internet.</b> Pemeriksaan menghubungi server pembaruan dan tidak mengirim transaksi, akun, atau cadangan. Server dapat melihat alamat IP koneksi.</p><p><b>Transaksi dicatat manual tanpa akun.</b> Data akun dan saldo awal dari versi sebelumnya tetap disimpan dalam cadangan, tetapi menunya disembunyikan. Aplikasi tidak meminta password, PIN, OTP, CVV, atau nomor rekening lengkap.</p><p><b>Cadangkan secara rutin.</b> Simpan JSON di tempat aman. Pulihkan di Saku Harian Android versi ini atau lebih baru; aplikasi web belum mendukung pemulihan JSON.</p></div><div class="settings-buttons data-buttons"><button class="button white small" type="button" data-action="import">${icon('upload',16)} Impor CSV</button><button class="button yellow small" type="button" data-action="backup">${icon('download',16)} Cadangkan JSON</button><button class="button white small" type="button" data-action="restore-json">${icon('upload',16)} Pulihkan JSON</button><button class="button white small" type="button" data-action="clear-all">${icon('trash',16)} Hapus semua data</button></div></section>`;
   openDialog('Setelan','BIKIN PAS UNTUKMU',body,`<button class="button white" type="button" data-action="close">Tutup</button>`);
   renderUpdateStatus();
 }
 
-function scanDialog() {
-  scannedQris=null;
-  openDialog('Scan QRIS','SCAN DULU, BAYAR DI APLIKASI RESMI', `<div class="modal-note">${icon('shield',18)} <p>QR dibaca di perangkat dan tidak dibuka sebagai tautan. Catatan baru berstatus <b>pending</b>; scan tidak melakukan pembayaran.</p></div><video class="scanner-video" id="scanner-video" playsinline muted hidden></video><canvas id="scanner-canvas" hidden></canvas><div class="scanner-actions"><button class="button white small" type="button" data-action="camera">${icon('camera',17)} Nyalakan kamera</button><label class="button white small">${icon('upload',17)} Unggah gambar<input type="file" id="qr-image" accept="image/*" hidden></label></div><p class="form-help">Jika kamera atau pemindai tidak tersedia, tempel payload QRIS di bawah.</p>${field('PAYLOAD QRIS',`<textarea id="qr-payload" placeholder="Tempel data EMV QRIS di sini" maxlength="4096"></textarea>`)}<button type="button" class="mini-action" data-action="parse-qr">Periksa payload ${icon('arrow',15)}</button><div id="qr-result"></div>`, `<button class="button white" type="button" data-action="close">Tutup</button><button class="button yellow" type="button" id="save-qr" data-action="save-qr" disabled>Simpan pending</button>`);
-  dialog.querySelector('#qr-image')?.addEventListener('change',async e=>{const file=e.target.files?.[0]; if(file) await readQRImage(file);});
-}
-async function getScanner() {
-  if (scannerBackend) return scannerBackend;
-  if ('BarcodeDetector' in window) {
-    try { const formats = await window.BarcodeDetector.getSupportedFormats(); if (formats.includes('qr_code')) return scannerBackend = { kind:'native', detector:new window.BarcodeDetector({formats:['qr_code']}) }; } catch { /* fallback bundled locally */ }
-  }
-  if (window.jsQR) return scannerBackend = { kind:'jsqr' };
-  throw new Error('Pemindai QR tidak tersedia pada perangkat ini.');
-}
-
-async function decodeElement(element, backend) {
-  if(backend.kind==='native') { const hits=await backend.detector.detect(element); return hits[0]?.rawValue || ''; }
-  const canvas=dialog.querySelector('#scanner-canvas'); if(!canvas) return '';
-  const w=element.videoWidth || element.width, h=element.videoHeight || element.height; if(!w || !h)return '';
-  const scale=Math.min(1,2048/Math.max(w,h));canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(element,0,0,canvas.width,canvas.height);const frame=ctx.getImageData(0,0,canvas.width,canvas.height);return window.jsQR(frame.data,frame.width,frame.height,{inversionAttempts:'attemptBoth'})?.data || '';
-}
-async function startCamera() {
-  try {
-    if(!navigator.mediaDevices?.getUserMedia)throw new Error('Kamera tidak tersedia. Gunakan HTTPS atau unggah gambar.');
-    const backend=await getScanner(); if(!dialog.open || !dialog.querySelector('#scanner-video'))return;
-    stopCamera(); cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-    const video=dialog.querySelector('#scanner-video'); if(!video){stopCamera();return;}video.hidden=false;video.srcObject=cameraStream;await video.play();
-    let busy=false,last=0;
-    const tick=async time=>{if(!cameraStream || !dialog.open)return;if(!busy&&time-last>140&&video.readyState>=2){last=time;busy=true;try{const value=await decodeElement(video,backend);if(value){showQris(value);busy=false;return;}}catch{/* retry next frame */}busy=false;}scanFrame=requestAnimationFrame(tick);};
-    scanFrame=requestAnimationFrame(tick);
-  }catch(error){stopCamera();showError(error.message || 'Tidak bisa mengakses kamera.');}
-}
-async function readQRImage(file) {
-  try {
-    if(file.size>10_000_000)throw new Error('Gambar maksimal 10 MB.');
-    const backend=await getScanner();let image;
-    if('createImageBitmap' in window) image=await createImageBitmap(file);
-    else image=await new Promise((resolve,reject)=>{const el=new Image(),url=URL.createObjectURL(file);el.onload=()=>{URL.revokeObjectURL(url);resolve(el);};el.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Gambar tidak dapat dibaca.'));};el.src=url;});
-    const value=await decodeElement(image,backend); image.close?.(); if(!value)throw new Error('Kode QR tidak ditemukan pada gambar.');showQris(value);
-  }catch(error){showError(error.message || 'Gambar tidak dapat dibaca.');}
-}
-function showQris(payload) {
-  try {
-    const parsed=parseQris(payload); stopCamera(); scannedQris=parsed;
-    const holder=dialog.querySelector('#qr-result'); if(!holder)return;
-    holder.innerHTML=`<div class="qr-result"><div class="tiny-badge lime">CRC VALID · QRIS</div><dl style="margin-top:12px"><dt>Merchant</dt><dd>${esc(parsed.merchant)}</dd><dt>Kota</dt><dd>${esc(parsed.city||'—')}</dd><dt>MCC</dt><dd>${esc(parsed.mcc)}</dd><dt>Nominal</dt><dd>${parsed.amount===null?'Belum tersedia (QR statis)':money(parsed.amount)}</dd></dl></div>`;
-    dialog.querySelector('#save-qr').disabled=false;const err=dialog.querySelector('.form-error');err.classList.remove('visible');
-  }catch(error){scannedQris=null;const button=dialog.querySelector('#save-qr');if(button)button.disabled=true;stopCamera();showError(error.message);}
-}
-// Touch feedback remains cosmetic: it never reads device vibration or adds permissions.
-const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-document.addEventListener('pointerdown', event => {
-  if (reduceMotion() || event.button !== 0 || !(event.target instanceof Element)) return;
-  const target = event.target.closest('button, label.button, [role=button]');
-  if (!target || target.matches(':disabled')) return;
-  const ripple = document.createElement('span');
-  ripple.className = 'touch-feedback';
-  ripple.setAttribute('aria-hidden', 'true');
-  ripple.style.left = `${event.clientX}px`;
-  ripple.style.top = `${event.clientY}px`;
-  (dialog.open && dialog.contains(target) ? dialog : document.body).appendChild(ripple);
-  ripple.addEventListener('animationend', () => ripple.remove(), {once:true});
-  setTimeout(() => ripple.remove(), 700);
-}, {passive:true});
-
-// Swipe starts only on a bottom navigation tab. Forms, modals, and
-// vertical scroll retain their normal behavior. It stops at the first/last tab.
-let activeSwipe = null;
-let suppressedSwipeClick = null;
-function finishDrag(drag){
-  if(!drag?.tab)return;
-  drag.tab.classList.remove('nav-highlight-drag');
-  drag.tab.style.removeProperty('--nav-drag-x');
-}
-root.addEventListener('touchstart', event => {
-  finishDrag(activeSwipe);activeSwipe = null;
-  if (dialog.open || event.touches.length !== 1 || !(event.target instanceof Element)) return;
-  const target = event.target;
-  if (!target.closest('.mobile-nav .nav-item[data-action="nav"]')) return;
-  if (document.activeElement?.matches('input, textarea, select, [contenteditable]')) return;
-  const touch = event.touches[0];
-  const tab = root.querySelector('.mobile-nav .nav-item[aria-current=page]');
-  tab?.classList.remove('nav-highlight-slide');
-  activeSwipe = {id:touch.identifier, x:touch.clientX, y:touch.clientY, time:Date.now(), tab, offset:0};
-}, {passive:true});
-root.addEventListener('touchmove', event => {
-  const drag=activeSwipe;
-  if (!drag) return;
-  if (event.touches.length !== 1) {finishDrag(drag);activeSwipe = null;return;}
-  const touch=event.touches[0], dx=touch.clientX-drag.x, dy=touch.clientY-drag.y;
-  if (Math.abs(dy)>24 && Math.abs(dy)>Math.abs(dx)) {finishDrag(drag);activeSwipe=null;return;}
-  if(!drag.tab||reduceMotion()||Math.abs(dx)<Math.abs(dy)*1.4)return;
-  const next=adjacentView(ui.view,NAV.map(item=>item[0]),dx<0?1:-1);
-  const nextTab=next && root.querySelector(`.mobile-nav .nav-item[data-view="${next}"]`);
-  const distance=nextTab ? nextTab.offsetLeft-drag.tab.offsetLeft : 0;
-  drag.offset=distance*Math.min(.92,Math.abs(dx)/125);
-  drag.tab.classList.add('nav-highlight-drag');
-  drag.tab.style.setProperty('--nav-drag-x',`${drag.offset}px`);
-}, {passive:true});
-root.addEventListener('touchend', event => {
-  const start=activeSwipe;activeSwipe=null;finishDrag(start);
-  if (!start || dialog.open || event.touches.length) return;
-  const touch=Array.from(event.changedTouches).find(item=>item.identifier===start.id);
-  if (!touch) return;
-  const dx=touch.clientX-start.x, dy=touch.clientY-start.y;
-  const step=swipeStep(dx,dy,Date.now()-start.time);
-  if(Math.abs(dx)>14 && Math.abs(dx)>Math.abs(dy)*1.4) suppressedSwipeClick={until:Date.now()+350,startX:start.x,startY:start.y,endX:touch.clientX,endY:touch.clientY};
-  const next=adjacentView(ui.view,NAV.map(item=>item[0]),step);
-  if(next){markSwipeHintSeen();setView(next,start.offset);}
-}, {passive:true});
-root.addEventListener('touchcancel',()=>{finishDrag(activeSwipe);activeSwipe=null;},{passive:true});
-document.addEventListener('click', event => {
-  const swipe = suppressedSwipeClick;
-  if (!swipe || Date.now() >= swipe.until || event.detail === 0) return;
-  const near = (x,y) => Math.abs(event.clientX-x) < 35 && Math.abs(event.clientY-y) < 35;
-  if (near(swipe.startX,swipe.startY) || near(swipe.endX,swipe.endY)) {
-    suppressedSwipeClick = null;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  }
-}, true);
-
-// Animate click activation only, not touchstart: a swipe or scroll never plays a tap animation.
-const runningIconFeedback = new WeakMap();
-function animateIconTap(control, preset = 'press') {
-  if (reduceMotion()) return;
-  const glyph = control.querySelector('svg.icon');
-  if (!glyph?.animate) return;
-  const frames = {
-    press: ['scale(1)', 'scale(.86)', 'scale(1)'],
-    gear: ['rotate(0deg)', 'rotate(23deg)', 'rotate(0deg)'],
-    bell: ['rotate(0deg)', 'rotate(-12deg)', 'rotate(9deg)', 'rotate(0deg)'],
-    category: ['scale(1)', 'scale(1.12)', 'scale(1)']
-  };
-  runningIconFeedback.get(glyph)?.cancel();
-  const animation = glyph.animate(frames[preset].map(transform => ({transform})), {
-    duration: preset === 'bell' ? 180 : 155, easing: 'ease-out'
-  });
-  runningIconFeedback.set(glyph, animation);
-}
-document.addEventListener('click', event => {
-  if (reduceMotion() || event.defaultPrevented || !(event.target instanceof Element)) return;
-  const control = event.target.closest('button, label.button, [role=button]');
-  if (!control || control.matches(':disabled,[aria-disabled=true]')) return;
-  const preset = control.matches('.settings-button') ? 'gear' : control.matches('.review-bell') ? 'bell' :
-    control.matches('.category-choice,.category-icon-choice') ? 'category' : 'press';
-  animateIconTap(control,preset);
-
-});
+installNavSwipe({root,isDialogOpen:()=>dialog.open,getView:()=>ui.view,views:NAV.map(([id])=>id),markSwipeHintSeen,setView});
+installIconFeedback(dialog);
 
 document.addEventListener('click', async event=>{
   const button=event.target.closest('[data-action]'); if(!button)return;
   const action=button.dataset.action,id=button.dataset.id;
+  if(storageRecovery() && !['close','restore-json','export-recovery','retry-storage'].includes(action))return;
   try {
+    if(action==='retry-storage'){window.location.reload();return;}
+    if(action==='export-recovery'){
+      const raw=rawRecoveryData();if(raw===null)throw new Error('Data mentah tidak tersedia.');
+      download('saku-harian-data-mentah.txt',raw,'text/plain;charset=utf-8');return;
+    }
     if(action==='close') closeDialog();
     else if(action==='nav') setView(button.dataset.view);
     else if(action==='dismiss-swipe-hint') { markSwipeHintSeen(); render(); }
@@ -675,7 +447,6 @@ document.addEventListener('click', async event=>{
     else if(action==='new-budget') budgetDialog();
     else if(action==='set-budget') budgetDialog(button.dataset.category);
     else if(action==='new-goal') goalDialog();
-    else if(action==='edit-goal') goalDialog(id);
     else if(action==='confirm-pending') pendingDialog(id);
     else if(action==='import') importDialog();
     else if(action==='template') download('contoh-impor-saku-harian.csv',CSV_TEMPLATE,'text/csv;charset=utf-8');
@@ -689,14 +460,6 @@ document.addEventListener('click', async event=>{
     else if(action==='check-update') checkForUpdate();
     else if(action==='install-update') installUpdate();
     else if(action==='restore-json') restoreDialog();
-    else if(action==='scan') { transactionDraft=null;pickerReturnDraft=null;pickerOrigin=null;pickerMode='start';scanDialog(); }
-    else if(action==='camera') await startCamera();
-    else if(action==='parse-qr') showQris(dialog.querySelector('#qr-payload')?.value || '');
-    else if(action==='save-qr'){
-      if(!scannedQris)throw new Error('Periksa QRIS terlebih dahulu.');
-      const result=addTransaction(state,{accountId:'',date:new Date().toISOString(),type:'expense',amount:scannedQris.amount,merchant:scannedQris.merchant,categoryId:'auto',source:'qris_scan',status:'pending',qrisMcc:scannedQris.mcc,qrisNmid:scannedQris.nmid,externalRef:scannedQris.reference,note:scannedQris.city?`Kota: ${scannedQris.city}`:''});
-      closeDialog(); save();toast(result.kind==='merged'?'QRIS digabung dengan catatan yang cocok.':'QRIS dicatat sebagai pending, belum dihitung ke saldo.');
-    }
     else if(action==='commit-import'){
       if(!importPreview)throw new Error('Tidak ada hasil impor untuk disimpan.');
       let added=0,merged=0,failed=0;
@@ -716,9 +479,6 @@ document.addEventListener('click', async event=>{
         if(!persist(staged))throw new Error('Gagal menghapus. Data lama tidak diubah.');
         state=staged;closeDialog();render();showDeletionUndo({transaction:t,related});
       }
-    }
-    else if(action==='delete-goal'){
-      if(window.confirm('Hapus target tabungan ini?')){state.goals=state.goals.filter(g=>g.id!==id);closeDialog();save();toast('Target dihapus.');}
     }
     else if(action==='clear-demo'){
       if(window.confirm('Hapus semua data contoh dan data apa pun yang telah ditambahkan dalam mode contoh? Tindakan ini tidak bisa dibatalkan.')){clearDeletionUndo();state=emptyState();save();toast('Data contoh dihapus. Yuk, catat transaksi pertama.');}
@@ -751,6 +511,7 @@ document.addEventListener('change', event=>{
 document.addEventListener('submit',async event=>{
   const form=event.target.closest('form[data-form]');if(!form)return;event.preventDefault();
   const kind=form.dataset.form, data=new FormData(form), value=name=>String(data.get(name) ?? '').trim();
+  if(storageRecovery() && kind!=='restore-json')return;
   try {
     if(kind==='restore-json'){await restoreJson(data.get('file'));return;}
     if(kind==='filters'){ui.search=value('search');ui.typeFilter=value('type')||'all';render();return;}
@@ -896,7 +657,7 @@ async function restoreJson(file) {
   if(!window.confirm('Timpa semua data pada perangkat dengan cadangan ini?'))return;
   imported.demo=false;
   const reclassified = reclassifyUncategorized(imported);
-  if(!persist(imported))throw new Error('Gagal menyimpan cadangan. Data lama tidak diubah.');
+  if(!restoreConfirmedBackup(imported))throw new Error('Gagal menyimpan cadangan. Data lama tidak diubah. Buka ulang aplikasi jika penyimpanan berubah.');
   clearDeletionUndo();state=imported;closeDialog();render();toast(reclassified ? `Cadangan dipulihkan; ${reclassified} kategori lama diperbarui.` : 'Cadangan dipulihkan.');
 }
 window.handleAndroidBack = () => { const keypad=dialog.querySelector('.rupiah-keypad:not([hidden])');if(dialog.open&&keypad){keypad.querySelector('[data-key=done]').click();return;} const form=dialog.querySelector('form[data-form]')?.dataset.form; if(dialog.open && form==='category-create')categoryPicker();else if(dialog.open && form==='category-picker')backFromCategoryPicker();else if(dialog.open && form==='transaction' && !dialog.querySelector('[name=id]')?.value)backFromNewTransaction();else if(dialog.open)closeDialog();else if(ui.view==='review')setView(ui.reviewReturnView || 'dashboard');else if(ui.view!=='dashboard')setView('dashboard');else window.AndroidBridge?.exitApp(); };

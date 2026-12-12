@@ -92,8 +92,7 @@ const url='https://appassets.androidplatform.net/index.html';
             await dialog.locator('[data-action=create-category]').click();
             await contrast('dialog',`${layout}/${mode}/${theme}/${palette}/category editor`);
             await back();assert.equal(await dialog.locator('form').getAttribute('data-form'),'category-picker');
-            await dialog.getByRole('button',{name:'Scan QRIS'}).click();
-            await contrast('dialog',`${layout}/${mode}/${theme}/${palette}/QRIS`);await back();
+            assert.equal(await dialog.locator('[data-action=scan]').count(),0);await back();
             if(mode==='system' && theme==='light')await page.getByRole('button',{name:'Setelan',exact:true}).click();
           }
         }

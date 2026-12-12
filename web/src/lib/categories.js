@@ -74,7 +74,7 @@ export function isValidCustomCategory(c) {
 export function allCategories(stateOrCustom) {
   const input=Array.isArray(stateOrCustom)?stateOrCustom:stateOrCustom?.customCategories;
   const custom=Array.isArray(input)?input.filter(isValidCustomCategory).map(c=>({id:c.id,name:c.name,short:c.name,type:c.type,color:c.color,icon:c.icon,mcc:[],custom:true})) : [];
-  // versi awal allowed a user-created expense called “Buah”. Keep its name and ID
+  // beta07 allowed a user-created expense called “Buah”. Keep its name and ID
   // intact, including in existing CSV exports/imports, when adding the built-in.
   const expenseNames=new Set(custom.filter(c=>c.type==='expense').map(c=>categoryNameKey(c.name)));
   let builtins=CATEGORIES;

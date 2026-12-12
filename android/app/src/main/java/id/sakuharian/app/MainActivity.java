@@ -1,10 +1,8 @@
 package id.sakuharian.app;
 
-import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -32,18 +30,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net";
     private static final String HOME="https://"+HOST+"/index.html";
-    private static final int PICK_FILE=100, SAVE_FILE=101, CAMERA_PERMISSION=102;
+    private static final int PICK_FILE=100, SAVE_FILE=101;
     private WebView webView;
     private FrameLayout root;
     private UpdateManager updates;
     private ValueCallback<Uri[]> fileCallback;
-    private PermissionRequest cameraRequest;
     private byte[] pendingExport;
 
     @Override public void onCreate(Bundle savedInstanceState) {
@@ -75,7 +71,7 @@ public final class MainActivity extends Activity {
         webView.loadUrl(HOME);
     }
     @Override public void onBackPressed(){if(webView!=null)webView.evaluateJavascript("window.handleAndroidBack && window.handleAndroidBack()",null);else super.onBackPressed();}
-    @Override protected void onDestroy(){ if(updates!=null)updates.shutdown();if(cameraRequest!=null){cameraRequest.deny();cameraRequest=null;}if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}if(webView!=null){webView.removeJavascriptInterface("AndroidBridge");webView.destroy();webView=null;}super.onDestroy(); }
+    @Override protected void onDestroy(){ if(updates!=null)updates.shutdown();if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}if(webView!=null){webView.removeJavascriptInterface("AndroidBridge");webView.destroy();webView=null;}super.onDestroy(); }
 
     private static String systemTheme(Configuration config) {
         return (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
@@ -127,15 +123,7 @@ public final class MainActivity extends Activity {
         }
     }
     private final class Chrome extends WebChromeClient {
-        @Override public void onPermissionRequest(PermissionRequest request){
-            if(!isTrusted(request.getOrigin())){request.deny();return;}
-            ArrayList<String> allowed=new ArrayList<>();
-            for(String resource:request.getResources()) if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource))allowed.add(resource);
-            if(allowed.size()!=1 || request.getResources().length!=1){request.deny();return;}
-            if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
-            else { if(cameraRequest!=null)cameraRequest.deny();cameraRequest=request;requestPermissions(new String[]{Manifest.permission.CAMERA},CAMERA_PERMISSION); }
-        }
-        @Override public void onPermissionRequestCanceled(PermissionRequest request){if(cameraRequest==request)cameraRequest=null;}
+        @Override public void onPermissionRequest(PermissionRequest request){request.deny();}
         @Override public boolean onJsConfirm(WebView view,String url,String message,JsResult result){
             if(!isTrusted(Uri.parse(url))){result.cancel();return true;}
             new AlertDialog.Builder(MainActivity.this).setMessage(message).setPositiveButton("Ya",(d,w)->result.confirm()).setNegativeButton("Batal",(d,w)->result.cancel()).setOnCancelListener(d->result.cancel()).show();return true;
@@ -154,10 +142,6 @@ public final class MainActivity extends Activity {
                 startActivityForResult(intent,PICK_FILE);return true;
             } catch(Exception e){fileCallback=null;callback.onReceiveValue(null);Toast.makeText(MainActivity.this,"Pemilih file tidak tersedia",Toast.LENGTH_SHORT).show();return false;}
         }
-    }
-    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){
-        super.onRequestPermissionsResult(requestCode,permissions,results);
-        if(requestCode==CAMERA_PERMISSION && cameraRequest!=null){PermissionRequest r=cameraRequest;cameraRequest=null;if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});else r.deny();}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);

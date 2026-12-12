@@ -1,4 +1,4 @@
-/* versi awal phase 1 navigation contract in Chromium with a mocked Android bridge.
+/* beta10 phase 1 navigation contract in Chromium with a mocked Android bridge.
    Not an Android WebView, installer, or real-device test. */
 const {chromium}=require('playwright');
 const fs=require('node:fs');
@@ -47,7 +47,7 @@ const url='https://appassets.androidplatform.net/index.html';
       await fab.click();
       assert.equal(await dialog.locator('form').getAttribute('data-form'),'category-picker');
       assert.equal(await fab.isVisible(),false);
-      assert.equal(await dialog.getByRole('button',{name:'Scan QRIS'}).count(),1);
+      assert.equal(await dialog.getByRole('button',{name:'Scan QRIS'}).count(),0);
       await back();await dialog.waitFor({state:'hidden'});
       assert.equal(await active(),view);assert.equal(await page.evaluate(()=>window.__exits),0);
       assert.equal(await fab.isVisible(),true);
@@ -56,10 +56,7 @@ const url='https://appassets.androidplatform.net/index.html';
     assert.match(await page.locator('.empty-state').textContent(),/Ketuk \+ di bawah untuk mulai mencatat/);
     assert.equal(await page.locator('.content [data-action=add-transaction]').count(),0);
     assert.equal(await page.locator('.content [data-action=import]').count(),0);
-    await fab.click();await dialog.getByRole('button',{name:'Scan QRIS'}).click();
-    assert.equal(await dialog.getAttribute('aria-label'),'Scan QRIS');
-    assert.equal(await dialog.locator('#qr-payload').count(),1);
-    assert.equal(await dialog.locator('[data-form=category-picker]').count(),0);
+    await fab.click();assert.equal(await dialog.locator('[data-action=scan]').count(),0);
     await back();await dialog.waitFor({state:'hidden'});assert.equal(await active(),'transactions');
     await page.getByRole('button',{name:'Setelan',exact:true}).click();
     assert.equal(await fab.isVisible(),false);

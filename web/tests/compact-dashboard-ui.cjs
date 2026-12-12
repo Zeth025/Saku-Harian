@@ -59,7 +59,7 @@ const url='https://appassets.androidplatform.net/index.html';
     assert.equal(await page.locator('.review-bell .nav-count').textContent(),'1');
     if(process.env.SAKU10_COMPACT_FIRST_SCREENSHOT)await page.screenshot({path:process.env.SAKU10_COMPACT_FIRST_SCREENSHOT});
     await page.getByRole('button',{name:'Lihat transaksi Sarapan'}).click();
-    assert.equal(await dialog.locator('[name=amount]').inputValue(),'22000');
+    assert.equal(await dialog.locator('[name=amount]').inputValue(),'Rp 22.000');
     await dialog.getByRole('button',{name:'Batal',exact:true}).click();
     await page.locator('.compact-review button').click();assert.match(await page.locator('.content h1').textContent(),/Perlu ditinjau/);
     await back();assert.equal(await page.locator('.compact-summary-header').count(),1);

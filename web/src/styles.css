@@ -231,7 +231,7 @@ dialog.category-screen .category-create-tile .category-choice-icon{background:#E
 @media(min-width:681px){dialog.category-screen{width:min(560px,calc(100vw - 32px));height:90vh;max-height:90vh;border:3px solid var(--ink);border-radius:12px;box-shadow:8px 8px 0 var(--ink)}}
 @media(max-width:360px){dialog.category-screen .category-choice-grid{gap:20px 5px}dialog.category-screen .category-choice{font-size:11px}dialog.category-screen .category-choice-icon{width:55px;height:55px}.picker-screen-content{padding-left:12px;padding-right:12px}}
 
-/* versi awal phase 1: four destinations, centered mobile add, and review in the topbar. */
+/* beta10 phase 1: four destinations, centered mobile add, and review in the topbar. */
 .mobile-fab{display:none}
 .review-bell{position:relative;flex:none}
 .review-bell .nav-count{position:absolute;right:-8px;top:-7px;margin:0;min-width:21px;height:21px;padding:0 3px;border:2px solid #11141B;background:var(--pink);color:#11141B;font-size:10px;line-height:1}
@@ -255,7 +255,7 @@ dialog.category-screen .category-create-tile .category-choice-icon{background:#E
 }
 @media print{.graph-section-tabs,.swipe-hint{display:none!important}}
 
-/* versi awal compact layout: light separators and no offset shadows; Bold stays unchanged. */
+/* beta10 compact layout: light separators and no offset shadows; Bold stays unchanged. */
 .layout-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 :root[data-density=compact]{--border:1px solid rgba(128,128,128,.2)}
 :root[data-density=compact] body{background:var(--paper)}
@@ -338,7 +338,7 @@ dialog.category-screen .category-create-tile .category-choice-icon{background:#E
 /* Darker pink text preserves readability on light paper without changing surfaces. */
 :root[data-theme=light] .period,:root[data-theme=light] .eyebrow-spark{color:#B21F4B}
 
-/* Three clearly distinguishable layout choices; stored versi awal values stay compatible. */
+/* Three clearly distinguishable layout choices; stored beta10 values stay compatible. */
 .layout-choices{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .layout-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:77px;padding:7px 5px;font-size:12px}
 .layout-choice strong{font-size:12px;line-height:1}
@@ -470,7 +470,7 @@ dialog.category-screen .category-create-tile .category-choice-icon{background:#E
 }
 @media(max-width:350px){.mobile-nav .nav-item{font-size:8px}}
 
-/* versi awal: each appearance is a visual system across every screen, not just
+/* beta12: each appearance is a visual system across every screen, not just
    the dashboard. The same grids, content, handlers and stored data remain. */
 :root[data-layout=compact]{
   --hifi-page:#f3f6ef; --hifi-panel:#e9f0e3; --hifi-row:#f2f6ef;
@@ -609,7 +609,7 @@ dialog.category-screen .category-create-tile .category-choice-icon{background:#E
   :root[data-layout=compact] .card,:root[data-layout=web3] .card,:root[data-layout=compact] .folder-body,:root[data-layout=web3] .folder-body{background:#fff!important;box-shadow:none!important}
 }
 
-/* versi awal: richer Ringkasan for Hifi and Web 3. The new tiles display the
+/* beta13: richer Ringkasan for Hifi and Web 3. The new tiles display the
    selected month's real, confirmed category totals; all styling is offline. */
 .compact-dashboard .scene-ribbon{
   display:inline-flex;align-items:center;gap:5px;margin-top:11px;padding:4px 8px;
@@ -707,7 +707,7 @@ dialog.category-screen .category-create-tile .category-choice-icon{background:#E
   .compact-dashboard .compact-stat{background:#fff!important;color:#111!important;border:1px solid #111!important}
 }
 
-/* versi awal: Web 3 gets its own Ringkasan composition; the Hifi and Neo
+/* beta14: Web 3 gets its own Ringkasan composition; the Hifi and Neo
    dashboard layout stays unchanged. */
 :root[data-layout=web3] .compact-summary-grid{
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -1042,3 +1042,7 @@ dialog.category-screen .category-create-tile .category-choice-icon{background:#E
   .mobile-nav .nav-item[aria-current=page]::before{transition:transform 180ms cubic-bezier(.22,1,.36,1)}
   .mobile-nav .nav-item[aria-current=page].nav-highlight-drag::before{animation:none;transition:none;transform:translateX(var(--nav-drag-x,0px))}
 }
+
+.storage-recovery{width:min(600px,calc(100% - 32px));margin:clamp(24px,10vh,90px) auto;padding:clamp(16px,5vw,28px);overflow-wrap:anywhere}
+.storage-recovery h1{font-size:clamp(1.4rem,6vw,2rem);margin:12px 0}
+.storage-recovery p{line-height:1.5}
