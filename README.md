@@ -40,3 +40,7 @@ bash gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
 `web/src/` berisi antarmuka dan logika aplikasi. Build web menghasilkan `android/app/src/main/assets/index.html`, yang dimuat oleh WebView di proyek `android/`. Tes browser menggunakan tiruan jembatan Android; tes ini tidak menggantikan uji pemasangan di perangkat. Lihat [komponen pihak ketiga](docs/THIRD_PARTY.md) untuk informasi lisensi.
+
+## Kontributor
+
+- [**Zeth025**](https://github.com/Zeth025) — pemilik dan kontributor proyek. [Lihat riwayat commit pada branch `main`.](https://github.com/Zeth025/Saku-Harian/commits/main/)
