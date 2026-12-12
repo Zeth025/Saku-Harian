@@ -1,0 +1,23 @@
+{
+  "name": "saku-harian-android-ui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-android.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "node tests/navigation-ui.cjs && node tests/mobile-ui.cjs && node tests/transaction-picker-ui.cjs && node tests/planning-ui.cjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.65.0",
+    "pngjs": "5.0.0",
+    "qrcode": "1.5.4"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "jsqr": "1.4.0"
+  }
+}

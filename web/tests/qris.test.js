@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { crc16, parseQris } from '../src/lib/qris.js';
+const tlv=(tag,value)=>tag+String(new TextEncoder().encode(value).length).padStart(2,'0')+value;
+const qr=(amount='28000.00')=>{const qris=tlv('00','ID.CO.QRIS.WWW')+tlv('02','ID123456789');const data=tlv('00','01')+tlv('01',amount?'12':'11')+tlv('51',qris)+tlv('52','5812')+tlv('53','360')+(amount?tlv('54',amount):'')+tlv('58','ID')+tlv('59','KOPI TUKU')+tlv('60','JAKARTA')+'6304';return data+crc16(new TextEncoder().encode(data));};
+test('CRC-16 CCITT test vector',()=>assert.equal(crc16(new TextEncoder().encode('123456789')),'29B1'));
+test('QRIS dinamis dibaca dengan CRC, MCC, dan rupiah bulat',()=>{const parsed=parseQris(qr());assert.equal(parsed.merchant,'KOPI TUKU');assert.equal(parsed.mcc,'5812');assert.equal(parsed.amount,28000);assert.equal(parsed.nmid,'ID123456789');});
+test('QRIS statis tidak punya nominal',()=>assert.equal(parseQris(qr('')).amount,null));
+test('CRC salah dan URL biasa ditolak',()=>{const code=qr();assert.throws(()=>parseQris(code.slice(0,-1)+(code.endsWith('0')?'1':'0')),/CRC/);assert.throws(()=>parseQris('https://example.com'),/QRIS/);});
+test('Pecahan rupiah ditolak',()=>assert.throws(()=>parseQris(qr('12.50')),/bulat/));

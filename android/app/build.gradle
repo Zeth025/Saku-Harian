@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'id.sakuharian.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'id.sakuharian.app'
+        minSdk 26
+        targetSdk 35
+        // Use -PsakuVersionCode/-PsakuVersionName only when producing a test update.
+        versionCode ((project.findProperty('sakuVersionCode') ?: '22').toString().toInteger())
+        versionName ((project.findProperty('sakuVersionName') ?: '1.0.0').toString())
+        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
+    }
+    buildTypes {
+        debug { debuggable true }
+        // Public source builds do not carry the production signing key.
+        release { minifyEnabled false; debuggable false }
+
+        // No keystore or signing password is required here.
+        // ./gradlew :app:assembleUnsignedRelease creates a distinct unsigned APK.
+        unsignedRelease {
+            initWith release
+            signingConfig = null
+            matchingFallbacks = ['release']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies { testImplementation 'junit:junit:4.13.2' }
