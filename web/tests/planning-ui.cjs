@@ -18,7 +18,7 @@ const url='https://appassets.androidplatform.net/index.html';
       return route.abort();
     });
     await page.goto(url);
-    await page.getByRole('button',{name:'Mulai dari nol'}).click();
+    assert.equal(await page.locator('.demo-banner').count(),0);
     const modal=page.locator('dialog');
     const button=name=>modal.getByRole('button',{name,exact:true});
     await page.getByRole('button',{name:'Kelola tagihan'}).click();

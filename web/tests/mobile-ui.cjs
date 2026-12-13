@@ -31,12 +31,11 @@ const rootUrl = 'https://appassets.androidplatform.net/index.html';
     await page.waitForFunction(() => typeof window.handleAndroidBack === 'function');
     const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('saku-harian-v1')));
     let current = await state();
-    assert.equal(current.transactions[0].categoryId,'food');
-    assert.equal(current.transactions[0].reviewReason,'');
+    assert.equal(current.transactions[0].categoryId,'uncategorized');
+    assert.equal(current.transactions[0].reviewReason,'category');
     assert.equal(current.transactions[0].amount,5000);
     assert.equal(current.transactions[1].categoryId,'uncategorized');
-    assert.match(await page.locator('#toast').textContent(),/1 kategori transaksi lama diperbarui/);
-    assert.equal(await page.locator('.swipe-hint').isVisible(),true);
+    assert.equal(await page.locator('.swipe-hint').count(),0);
 
     const client = await page.context().newCDPSession(page);
     async function drag(x1,y1,x2,y2) {
@@ -51,7 +50,6 @@ const rootUrl = 'https://appassets.androidplatform.net/index.html';
     const nav = name => page.locator('.mobile-nav').getByRole('button',{name,exact:true}).click();
     const dialog = page.locator('dialog');
     await active('dashboard');
-    assert.match(await page.locator('.swipe-hint').textContent(),/1\s*\/\s*4/);
     const leftBox = await page.locator('.mobile-nav .nav-item').first().boundingBox();
     const rightBox = await page.locator('.mobile-nav .nav-item').last().boundingBox();
     const left = leftBox.x + leftBox.width/2, right = rightBox.x + rightBox.width/2;
@@ -63,11 +61,10 @@ const rootUrl = 'https://appassets.androidplatform.net/index.html';
     await active('dashboard');
     await drag(left,navY,right,navY); // an unsuccessful edge swipe does not hide the hint
     await active('dashboard');
-    assert.equal(await page.locator('.swipe-hint').isVisible(),true);
+    assert.equal(await page.locator('.swipe-hint').count(),0);
     await drag(right,navY,left,navY);
     await active('transactions');
     assert.equal(await page.locator('.swipe-hint').count(),0);
-    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('saku-appearance-v1')).swipeHintSeen),true);
     for (const view of ['budgets','charts']) {
       await drag(right,navY,left,navY);
       await active(view);
@@ -99,10 +96,10 @@ const rootUrl = 'https://appassets.androidplatform.net/index.html';
     await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await dialog.waitFor({state:'visible'});
     assert.equal(await dialog.locator('form').getAttribute('data-form'),'category-picker');
-    await dialog.locator('[data-action=pick-category][data-id=auto]').click();
+    await dialog.locator('[data-action=pick-category][data-id=food]').click();
     await dialog.locator('[name=merchant]').fill('Es Teh');
-    assert.equal(await dialog.locator('#category-suggestion-text').textContent(),'Otomatis: Makanan & Minuman');
-    assert.equal(await dialog.locator('[name=categoryId]').inputValue(),'auto');
+    assert.equal(await dialog.locator('#category-suggestion-text').count(),0);
+    assert.equal(await dialog.locator('[name=categoryId]').inputValue(),'food');
     if (process.env.SAKU_CATEGORY_SCREENSHOT) await page.screenshot({path:process.env.SAKU_CATEGORY_SCREENSHOT});
     await dialog.locator('[name=amount]').fill('6000');
     await dialog.getByRole('button',{name:'Simpan transaksi'}).click();
@@ -110,38 +107,38 @@ const rootUrl = 'https://appassets.androidplatform.net/index.html';
     current = await state();
     assert.equal(current.transactions.find(t=>t.amount===6000).categoryId,'food');
 
-    // An explicit correction is remembered for the same normalized merchant.
+    // Manual selection does not create a merchant rule.
     await topAdd.click();
-    await dialog.locator('[data-action=pick-category][data-id=auto]').click();
+    await dialog.locator('[data-action=pick-category][data-id=food]').click();
     await dialog.locator('[name=merchant]').fill('Bakso Baru');
-    assert.match(await dialog.locator('#category-suggestion-text').textContent(),/Makanan & Minuman/);
+    assert.equal(await dialog.locator('#category-suggestion-text').count(),0);
     await dialog.locator('[data-action=open-category-picker]').click();
     await dialog.locator('[data-action=pick-category][data-id=shopping]').click();
     assert.equal(await dialog.locator('[name=merchant]').inputValue(),''); // different object starts a fresh draft
-    assert.match(await dialog.locator('#category-suggestion-text').textContent(),/Kategori dipilih: Belanja/);
+    assert.equal(await dialog.locator('#category-suggestion-text').count(),0);
     await dialog.locator('[name=merchant]').fill('Bakso Baru');
     await dialog.locator('[name=amount]').fill('7000');
     await dialog.getByRole('button',{name:'Simpan transaksi'}).click();
     await dialog.waitFor({state:'hidden'});
     current = await state();
-    assert.equal(current.rules.find(r=>r.pattern==='bakso baru').categoryId,'shopping');
+    assert.equal(current.rules.some(r=>r.pattern==='bakso baru'),false);
     await topAdd.click();
-    await dialog.locator('[data-action=pick-category][data-id=auto]').click();
+    await dialog.locator('[data-action=pick-category][data-id=food]').click();
     await dialog.locator('[name=merchant]').fill('BAKSO-BARU');
-    assert.equal(await dialog.locator('#category-suggestion-text').textContent(),'Otomatis: Belanja');
+    assert.equal(await dialog.locator('#category-suggestion-text').count(),0);
     assert.equal(await dialog.locator('[name=accountId]').count(),0);
     await dialog.locator('[data-action=open-category-picker]').click();
     assert.equal(await dialog.locator('[data-action=picker-type][data-value=transfer]').count(),0);
     await dialog.locator('[data-action=picker-type][data-value=income]').click();
     assert.equal(await dialog.locator('[data-id=shopping]').count(),0);
-    await dialog.locator('[data-action=pick-category][data-id=auto]').click();
+    await dialog.locator('[data-action=pick-category][data-id=salary]').click();
     assert.equal(await dialog.locator('[name=type]').inputValue(),'income');
     assert.equal(await dialog.locator('[name=merchant]').inputValue(),'');
     await dialog.locator('[name=merchant]').fill('Penghasilan baru');
     assert.equal(await dialog.locator('#category-field').isVisible(),true);
     await dialog.locator('[data-action=open-category-picker]').click();
     await dialog.locator('[data-action=picker-type][data-value=expense]').click();
-    await dialog.locator('[data-action=pick-category][data-id=auto]').click();
+    await dialog.locator('[data-action=pick-category][data-id=food]').click();
     assert.equal(await dialog.locator('[name=merchant]').inputValue(),'');
     const activeBefore = await page.locator('.mobile-nav .nav-item.active').getAttribute('data-view');
     await page.evaluate(() => { document.querySelector('dialog').scrollTop=0; });
@@ -185,7 +182,7 @@ const rootUrl = 'https://appassets.androidplatform.net/index.html';
     await client.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
     assert.deepEqual(errors,[]);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
-    console.log('PASS: touch swipe, vertical scroll, modal/input safety, ripple, reduced motion, live Es Teh category, user override and safe legacy migration');
+    console.log('PASS: touch swipe, vertical scroll, modal/input safety, ripple, reduced motion, manual categories and unchanged legacy categories');
   } finally {
     await browser.close();
   }

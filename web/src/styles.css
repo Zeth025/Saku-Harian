@@ -1046,3 +1046,19 @@ dialog.category-screen .category-create-tile .category-choice-icon{background:#E
 .storage-recovery{width:min(600px,calc(100% - 32px));margin:clamp(24px,10vh,90px) auto;padding:clamp(16px,5vw,28px);overflow-wrap:anywhere}
 .storage-recovery h1{font-size:clamp(1.4rem,6vw,2rem);margin:12px 0}
 .storage-recovery p{line-height:1.5}
+
+/* Ghibli: editorial typography, paper surfaces, and an offline forest illustration. */
+:root[data-layout=compact][data-theme=light]{--paper:#f9f6e9;--ink:#292d22;--hifi-page:#f0ecda;--hifi-panel:#e7e9d7;--hifi-row:#faf7eb;--hifi-edge:#d1d5be}
+:root[data-layout=compact][data-theme=dark]{--paper:#20271e;--hifi-page:#1b241b}
+:root[data-layout=compact] :is(.page-intro h1,.section-head h2,.compact-header h2,.compact-ledger-title h2,.modal-head h2,.general-budget-head h2){font-family:Georgia,serif;letter-spacing:-.025em}
+.ghibli-scene{min-height:clamp(210px,33vw,380px);background:#e9e8d0;isolation:isolate}
+.ghibli-art{object-position:66% 56%;z-index:-2}
+.ghibli-scene::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#f5eed9 2%,rgba(245,238,217,.94) 24%,rgba(245,238,217,.56) 46%,transparent 73%);pointer-events:none}
+.ghibli-scene .theme-scene-copy{padding:clamp(24px,4vw,56px) 18px;color:#263923}
+.ghibli-scene .theme-scene-copy h1{font:700 clamp(30px,5.6vw,57px)/.98 Georgia,serif;letter-spacing:-.04em;margin:12px 0}
+.ghibli-scene .theme-scene-copy>span{border-bottom:1px solid #82916e;width:max-content;padding-bottom:5px}
+
+.scene-touch{position:absolute;z-index:2;padding:0;border:0;background:transparent;border-radius:12px;cursor:pointer;touch-action:manipulation}
+.scene-touch:focus-visible{outline:3px solid #fff;box-shadow:0 0 0 5px #293620}
+.forest-touch{inset:8% 3% 12% 57%}
+.piggy-touch{top:12px;right:14px;width:calc(min(36%,155px) + 8px);height:calc(100% - 25px)}

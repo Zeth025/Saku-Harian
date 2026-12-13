@@ -4,11 +4,10 @@ import { rawRecoveryData, restoreConfirmedBackup, storageRecovery } from './lib/
 import { billReference, monthlyBills } from './lib/planning.js';
 import { categoryIcon } from "./ui/category-icons.js";
 import { renderApp, NAV } from './ui/render.js';
-import { updateHifiScenery } from './ui/illustrations.js';
 import { icon } from './ui/icons.js';
-import { category, categorize, categoriesForType, transactionCategories, expenseCategories, categoryHex, categoryNameKey, CATEGORY_COLORS, CATEGORY_ICON_GROUPS, validCategoryColor, validCategoryIcon, isValidCustomCategory } from './lib/categories.js';
+import { category, categoriesForType, transactionCategories, expenseCategories, categoryHex, categoryNameKey, CATEGORY_COLORS, CATEGORY_ICON_GROUPS, validCategoryColor, validCategoryIcon, isValidCustomCategory } from './lib/categories.js';
 import { esc, money, localDateTime, parseRupiah, download } from './lib/format.js';
-import { emptyState, loadState, persist, uid, addTransaction, learnCategory, reclassifyUncategorized, confirmTransfer, mergeDuplicate, refreshPending, fallbackReviewReason, isNotification } from './lib/ledger.js';
+import { emptyState, loadState, persist, uid, addTransaction, confirmTransfer, mergeDuplicate, refreshPending, fallbackReviewReason, isNotification } from './lib/ledger.js';
 import { monthKey, parseMonth, shiftMonth, spendingIncrease } from './lib/charts.js';
 import { budgetSummary, periodKey, periodLabel, setGeneralBudget } from './lib/budgets.js';
 import { installNavSwipe } from './ui/nav-swipe.js';
@@ -46,7 +45,6 @@ function applyAppearance() {
   document.documentElement.dataset.palette = appearance.palette;
   document.documentElement.dataset.layout = appearance.layout;
   document.documentElement.dataset.density = appearance.layout === 'bold' ? 'neo' : 'compact';
-  updateHifiScenery(appearance.palette, root);
   try { window.AndroidBridge?.setSystemBars?.(theme, appearance.palette); } catch { /* browser preview */ }
   dialog.querySelectorAll('[data-action="appearance-mode"]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.value === appearance.mode)));
   dialog.querySelectorAll('[data-action="appearance-palette"]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.value === appearance.palette)));
@@ -79,7 +77,6 @@ if (systemThemeQuery.addEventListener) systemThemeQuery.addEventListener('change
 else systemThemeQuery.addListener(onSystemMediaChange);
 applyAppearance();
 refreshPending(state);
-const reclassifiedOnLoad = state.storageError ? 0 : reclassifyUncategorized(state);
 if (!state.storageError && !persist(state)) state.storageError = true;
 
 function render() { root.innerHTML = renderApp(state, ui, appearance, storageRecovery()); }
@@ -170,11 +167,7 @@ function setView(view, swipeOffset = 0) {
   }
   window.scrollTo({top:0,behavior:'auto'});
 }
-function markSwipeHintSeen() {
-  if (appearance.swipeHintSeen) return;
-  appearance = {...appearance, swipeHintSeen:true};
-  try { saveAppearance(window.localStorage, appearance); } catch { /* keep hidden for this session */ }
-}
+
 
 function planningCommit(staged, message) {
   if (!persist(staged)) throw new Error('Gagal menyimpan. Data lama tidak diubah.');
@@ -190,10 +183,10 @@ function transactionDialog(id = '', draft = null) {
   if (old?.type === 'transfer') { legacyTransferDetail(old); return; }
   if (old?.type === 'adjustment') { adjustmentDetail(old); return; }
   const isEdit=!!old, type=draft?.type || old?.type || 'expense', amount=draft?.amount ?? old?.amount ?? '', date=draft?.date ?? localDateTime(old?.date || new Date());
-  const initialCategory = draft?.categoryId || (old?.categoryId === 'uncategorized' && old?.categoryVia === 'perlu ditinjau' && old?.confidence < 0.6 ? 'auto' : old?.categoryId || 'auto');
-  const chosen=initialCategory==='auto' ? null : category(initialCategory,state);
+  const initialCategory = draft?.categoryId || old?.categoryId || '';
+  const chosen=initialCategory ? category(initialCategory,state) : null;
   const legacyChoice=chosen && ['other','uncategorized'].includes(chosen.id);
-  const chosenName=chosen ? chosen.name : 'Saran otomatis';
+  const chosenName=chosen ? chosen.name : 'Pilih kategori';
   const shownIcon=legacyChoice?'grid':chosen?.icon || 'sparkle';
   const shownColor=legacyChoice?'#DADDE0':chosen?categoryHex(chosen):'#E8B644';
   const typeName=type==='income'?'Pemasukan':'Pengeluaran';
@@ -201,19 +194,11 @@ function transactionDialog(id = '', draft = null) {
   <input type="hidden" name="id" value="${esc(id)}"><input type="hidden" name="type" value="${esc(type)}"><input type="hidden" name="categoryId" value="${esc(initialCategory)}">
   <div class="form-grid"><div class="field"><span>JENIS</span><div class="transaction-type-display">${typeName}</div></div>${field('NOMINAL (RP)', `<input name="amount" inputmode="numeric" value="${esc(amount)}" placeholder="Contoh: 28000" ${old?.status==='pending' ? '' : 'required'}>`, 'Gunakan rupiah bulat.')}</div>
   ${field('KETERANGAN', `<input name="merchant" maxlength="150" value="${esc(draft?.merchant ?? old?.merchant ?? '')}" placeholder="Contoh: Es teh atau Kopi Tuku" required>`)}
-  <div id="category-field"><span class="transaction-category-label">OBJEK TRANSAKSI</span><button class="selected-object" type="button" data-action="open-category-picker" aria-label="Ganti objek transaksi"><span class="selected-object-icon" style="background:${shownColor}">${categoryIcon(shownIcon,23)}</span><span class="selected-object-text"><small>${legacyChoice?'KATEGORI LAMA':typeName.toUpperCase()}</small><strong>${esc(chosenName)}</strong></span><span class="selected-object-change">Ganti ${icon('chevron',16)}</span></button><div class="category-suggestion" id="category-suggestion" role="status" aria-live="polite"><span aria-hidden="true">✳</span><span id="category-suggestion-text"></span></div></div>
+  <div id="category-field"><span class="transaction-category-label">OBJEK TRANSAKSI</span><button class="selected-object" type="button" data-action="open-category-picker" aria-label="Ganti objek transaksi"><span class="selected-object-icon" style="background:${shownColor}">${categoryIcon(shownIcon,23)}</span><span class="selected-object-text"><small>${legacyChoice?'KATEGORI LAMA':typeName.toUpperCase()}</small><strong>${esc(chosenName)}</strong></span><span class="selected-object-change">Ganti ${icon('chevron',16)}</span></button></div>
   ${field('TANGGAL DAN WAKTU', `<input type="datetime-local" name="date" value="${esc(date)}" required>`)}${field('CATATAN (OPSIONAL)', `<input name="note" maxlength="500" value="${esc(draft?.note ?? old?.note ?? '')}" placeholder="Tambahkan catatan">`)}
   ${old ? `<p class="form-help">Sumber: ${esc((old.sources || [old.source]).join(', '))} · Status: ${esc(old.status)}</p>` : ''}`;
   const actions=`${isEdit ? `<button class="button white danger" type="button" data-action="delete-transaction" data-id="${esc(id)}">${icon('trash',17)} Hapus</button>` : ''}${old && old.status !== 'confirmed' ? `<button class="button cream" type="button" data-action="confirm-pending" data-id="${esc(id)}">${isNotification(old)?'Konfirmasi':'Sudah dibayar'}</button>` : ''}${cancelButton}${actionButton(isEdit?'Simpan perubahan':'Simpan transaksi')}`;
   openDialog(isEdit ? 'Detail transaksi' : 'Catat transaksi', 'SATU LANGKAH KECIL', body, actions, 'transaction', isEdit?'close':'transaction-back');
-  const merchantInput=dialog.querySelector('[name=merchant]'), suggestion=dialog.querySelector('#category-suggestion'), suggestionText=dialog.querySelector('#category-suggestion-text');
-  const updateSuggestion=()=>{
-    const merchant=merchantInput.value.trim();
-    if(initialCategory!=='auto') {suggestion.dataset.kind='manual';suggestionText.textContent=`Kategori dipilih: ${chosenName}`;}
-    else if(!merchant && type!=='income') {suggestion.dataset.kind='empty';suggestionText.textContent='Ketik keterangan untuk melihat saran otomatis.';}
-    else {const result=categorize({merchant,mcc:old?.qrisMcc,type},state.rules,state);suggestion.dataset.kind=result.categoryId==='uncategorized'?'unknown':'match';suggestionText.textContent=result.categoryId==='uncategorized'?'Belum dikenali. Pilih objek sendiri atau tinjau nanti.':`Otomatis: ${category(result.categoryId,state).name}`;}
-  };
-  merchantInput.addEventListener('input',updateSuggestion);updateSuggestion();
 }
 function captureTransactionDraft() {
   const form=dialog.querySelector('form[data-form="transaction"]');
@@ -254,7 +239,7 @@ function categoryPicker() {
   const item=c=>`<button class="category-choice" type="button" data-action="pick-category" data-id="${esc(c.id)}" aria-pressed="${selected===c.id}"><span class="category-choice-icon" ${c.custom?`style="background:${categoryHex(c)};color:#11141B"`:''}>${categoryIcon(c.icon,27)}</span><span>${esc(c.id==='transfer-out'?c.short:c.name)}</span></button>`;
   const options=transactionCategories(state,type).map(item).join('');
   dialog.classList.add('category-screen');dialog.setAttribute('aria-label','Pilih objek transaksi');
-  dialog.innerHTML=`<form data-form="category-picker" novalidate><header class="picker-screen-head"><div class="picker-title-row"><button type="button" class="picker-back" data-action="category-back">${pickerMode==='form'?'Kembali':'Batalkan'}</button><h2>Tambahkan</h2></div><div class="picker-types" role="group" aria-label="Jenis transaksi"><button type="button" data-action="picker-type" data-value="expense" aria-pressed="${type==='expense'}">Pengeluaran</button><button type="button" data-action="picker-type" data-value="income" aria-pressed="${type==='income'}" ${lockedExpense?'disabled title="QRIS pending tetap pengeluaran"':''}>Pemasukan</button></div></header><div class="picker-screen-content"><div class="form-error" role="alert"></div><div class="category-choice-grid" aria-label="Objek ${type==='income'?'pemasukan':'pengeluaran'}" data-no-swipe>${options}<button class="category-choice category-create-tile" type="button" data-action="create-category" aria-label="Pengaturan: tambah objek"><span class="category-choice-icon">${icon('plus',28)}</span><span>Pengaturan</span></button></div><button class="picker-auto" type="button" data-action="pick-category" data-id="auto">Gunakan saran otomatis</button></div></form>`;
+  dialog.innerHTML=`<form data-form="category-picker" novalidate><header class="picker-screen-head"><div class="picker-title-row"><button type="button" class="picker-back" data-action="category-back">${pickerMode==='form'?'Kembali':'Batalkan'}</button><h2>Tambahkan</h2></div><div class="picker-types" role="group" aria-label="Jenis transaksi"><button type="button" data-action="picker-type" data-value="expense" aria-pressed="${type==='expense'}">Pengeluaran</button><button type="button" data-action="picker-type" data-value="income" aria-pressed="${type==='income'}" ${lockedExpense?'disabled title="QRIS pending tetap pengeluaran"':''}>Pemasukan</button></div></header><div class="picker-screen-content"><div class="form-error" role="alert"></div><div class="category-choice-grid" aria-label="Objek ${type==='income'?'pemasukan':'pengeluaran'}" data-no-swipe>${options}<button class="category-choice category-create-tile" type="button" data-action="create-category" aria-label="Pengaturan: tambah objek"><span class="category-choice-icon">${icon('plus',28)}</span><span>Pengaturan</span></button></div></div></form>`;
   if(!dialog.open)dialog.showModal();syncDialogState();dialog.scrollTop=0;
 }
 function choosePickerType(type) {
@@ -376,7 +361,7 @@ function installUpdate() {
   catch { window.sakuUpdateInstallResult({status:'error',message:'Pemasangan tidak dapat dimulai. Coba lagi.'}); }
 }
 function settingsDialog() {
-  const layouts = [['bold','Neo'],['compact','Hifi'],['web3','Web 3']].map(([value,label]) => `<button class="appearance-choice layout-choice" type="button" data-action="appearance-layout" data-value="${value}" aria-label="${label}" aria-pressed="${appearance.layout===value}"><span class="layout-preview layout-preview-${value}" aria-hidden="true"><i></i><b></b><i></i></span><strong>${label}</strong></button>`).join('');
+  const layouts = [['bold','Neo'],['compact','Ghibli'],['web3','Web 3']].map(([value,label]) => `<button class="appearance-choice layout-choice" type="button" data-action="appearance-layout" data-value="${value}" aria-label="${label}" aria-pressed="${appearance.layout===value}"><span class="layout-preview layout-preview-${value}" aria-hidden="true"><i></i><b></b><i></i></span><strong>${label}</strong></button>`).join('');
   const modes = [['system','Sistem'],['light','Terang'],['dark','Gelap']].map(([value,label]) => `<button class="appearance-choice" type="button" data-action="appearance-mode" data-value="${value}" aria-pressed="${appearance.mode===value}">${label}</button>`).join('');
   const colors = Object.entries(PALETTES).map(([value,p]) => `<button class="palette-choice" type="button" data-action="appearance-palette" data-value="${value}" aria-pressed="${appearance.palette===value}"><span class="palette-swatch" style="background:${p.color}"></span><span>${p.label}</span><b class="palette-check" aria-hidden="true">✓</b></button>`).join('');
   const body = `<section class="settings-group" aria-labelledby="appearance-title"><div class="settings-heading"><span class="settings-icon">${icon('eye',19)}</span><div><h3 id="appearance-title">Tampilan</h3><p>Sesuaikan suasana aplikasi.</p></div></div><p class="settings-label">GAYA TAMPILAN</p><div class="layout-choices" role="group" aria-label="Gaya tampilan">${layouts}</div><p class="settings-label">TEMA</p><div class="appearance-choices" role="group" aria-label="Tema">${modes}</div><p class="settings-label">WARNA AKSEN</p><div class="palette-choices" role="group" aria-label="Warna aksen">${colors}</div></section>
@@ -386,7 +371,7 @@ function settingsDialog() {
   renderUpdateStatus();
 }
 
-installNavSwipe({root,isDialogOpen:()=>dialog.open,getView:()=>ui.view,views:NAV.map(([id])=>id),markSwipeHintSeen,setView});
+installNavSwipe({root,isDialogOpen:()=>dialog.open,getView:()=>ui.view,views:NAV.map(([id])=>id),setView});
 installIconFeedback(dialog);
 
 document.addEventListener('click', async event=>{
@@ -399,9 +384,18 @@ document.addEventListener('click', async event=>{
       const raw=rawRecoveryData();if(raw===null)throw new Error('Data mentah tidak tersedia.');
       download('saku-harian-data-mentah.txt',raw,'text/plain;charset=utf-8');return;
     }
+    if(action==='play-mascot') {
+      const art=button.closest('.theme-scene')?.querySelector('.theme-scene-art');
+      if (!art || reduceMotion() || !art.animate) return;
+      art.getAnimations?.().forEach(animation=>animation.cancel());
+      const frames=id==='piggy'
+        ? ['rotate(4deg)','translateY(-10px) rotate(-9deg)','translateY(-4px) rotate(12deg)','rotate(4deg)']
+        : ['scale(1)','scale(1.045) translate(-4px,-5px)','scale(1.018) translate(1px,-1px)','scale(1)'];
+      art.animate(frames.map(transform=>({transform})),{duration:520,easing:'ease-in-out'});
+      return;
+    }
     if(action==='close') closeDialog();
     else if(action==='nav') setView(button.dataset.view);
-    else if(action==='dismiss-swipe-hint') { markSwipeHintSeen(); render(); }
     else if(action==='go-budgets') setView('budgets');
     else if(action==='go-transactions') setView('transactions');
     else if(action==='show-month-transactions'){ui.search='';ui.typeFilter='all';ui.categoryFilter='all';ui.transactionMonth=parseMonth(ui.dashboardMonth)?ui.dashboardMonth:monthKey();setView('transactions');}
@@ -428,7 +422,7 @@ document.addEventListener('click', async event=>{
     else if(action==='create-category') categoryEditor();
     else if(action==='category-color') chooseCategoryDesign('color',button.dataset.value);
     else if(action==='category-icon') chooseCategoryDesign('icon',button.dataset.value);
-    else if(action==='pick-category'){const type=transactionDraft?.type;if(transactionDraft && (button.dataset.id==='auto'||transactionCategories(state,type).some(c=>c.id===button.dataset.id)))applyPickerSelection(button.dataset.id,type);}
+    else if(action==='pick-category'){const type=transactionDraft?.type;if(transactionDraft && transactionCategories(state,type).some(c=>c.id===button.dataset.id))applyPickerSelection(button.dataset.id,type);}
     else if(action==='graph-tab'){if(['charts','reports'].includes(button.dataset.value)){ui.graphTab=button.dataset.value;render();}}
     else if(action==='graph-type'){if(['expense','income'].includes(button.dataset.value)){ui.chartType=button.dataset.value;render();}}
     else if(action==='graph-month'){if(parseMonth(button.dataset.month)){ui.chartMonth=button.dataset.month;render();}}
@@ -555,26 +549,23 @@ document.addEventListener('submit',async event=>{
       if(old && old.source==='qris_scan' && old.status!=='confirmed' && type!=='expense')throw new Error('QRIS pending harus tetap berupa pengeluaran.');
       if(!merchant || merchant.length>150 || Number.isNaN(date.valueOf()))throw new Error('Isi keterangan dan tanggal yang valid.');
       if(!(old && old.status!=='confirmed' && amount===null) && (amount===null || amount<=0))throw new Error('Nominal harus berupa rupiah bulat lebih dari nol.');
-      const selected=value('categoryId')||'auto';
+      const selected=value('categoryId');
       const isOriginalLegacyChoice=!!old && old.type===type && old.categoryId===selected;
-      if(selected!=='auto' && !categoriesForType(state,type).some(c=>c.id===selected) && !isOriginalLegacyChoice)throw new Error('Kategori tidak valid untuk jenis transaksi ini.');
+      if(!categoriesForType(state,type).some(c=>c.id===selected) && !isOriginalLegacyChoice)throw new Error('Kategori tidak valid untuk jenis transaksi ini.');
       // Stage edits, rule changes and possible merges together. If storage is
       // unavailable, keep the form/draft open and leave in-memory data intact.
       const staged=JSON.parse(JSON.stringify(state));
       const stagedOld=staged.transactions.find(t=>t.id===id);
       let message;
       if(stagedOld){
-        const wasCategory=stagedOld.categoryId; const categorization=selected==='auto'?categorize({merchant,mcc:stagedOld.qrisMcc,type},staged.rules,staged):{categoryId:selected,confidence:1,via:'kategori terpilih'};
+        const categorization={categoryId:selected,confidence:1,via:'kategori terpilih'};
         // Do not erase legacy account references when editing an old record.
         Object.assign(stagedOld,{type,merchant,amount,date:date.toISOString(),note:value('note').slice(0,500),categoryId:categorization.categoryId,confidence:categorization.confidence,categoryVia:categorization.via,updatedAt:new Date().toISOString()});
-        if(selected!=='auto'&&selected!=='uncategorized'&&selected!==wasCategory)learnCategory(staged,merchant,selected);
         if(stagedOld.reviewReason==='category'&&stagedOld.categoryId!=='uncategorized')stagedOld.reviewReason='';
         else if(!stagedOld.reviewReason&&stagedOld.categoryId==='uncategorized'&&stagedOld.status==='confirmed')stagedOld.reviewReason='category';
         message='Perubahan disimpan.';
       }else{
-        const suggested = categorize({merchant,type},staged.rules,staged);
         const result=addTransaction(staged,{type,accountId:'',destinationAccountId:'',merchant,amount,date:date.toISOString(),categoryId:selected,note:value('note').slice(0,500),source:'manual',status:'confirmed'});
-        if(result.kind==='added' && selected!=='auto' && selected!=='uncategorized' && selected!==suggested.categoryId)learnCategory(staged,merchant,selected);
         message=result.kind==='merged'?'Digabung dengan catatan yang cocok.':'Transaksi berhasil dicatat.';
       }
       if(!persist(staged))throw new Error('Transaksi belum dapat disimpan. Periksa ruang penyimpanan, lalu coba lagi.');
@@ -646,7 +637,6 @@ if (!reduceMotion()) {
     }
   } catch { /* Storage restrictions do not block app entry. */ }
 }
-if (reclassifiedOnLoad && !state.storageError) toast(`${reclassifiedOnLoad} kategori transaksi lama diperbarui otomatis.`);
 
 function restoreDialog() {
   openDialog('Pulihkan cadangan','IMPOR JSON SAKU HARIAN', `<div class="modal-note">${icon('warning',18)} <p>Semua data aplikasi saat ini akan <b>ditimpa</b>. Simpan cadangan terbaru sebelum melanjutkan.</p></div>${field('FILE CADANGAN JSON',`<input type="file" name="file" accept=".json,application/json" required>`,'Gunakan file JSON dari menu Cadangkan Saku Harian web atau Android. Maksimal 5 MB.')}`,`${cancelButton}${actionButton('Pulihkan data')}`,'restore-json');
@@ -656,9 +646,8 @@ async function restoreJson(file) {
   let imported;try{imported=validateBackup(JSON.parse((await readTextFile(file)).replace(/^\uFEFF/,'')));}catch(error){throw new Error(error.message||'Cadangan tidak dapat dibaca.');}
   if(!window.confirm('Timpa semua data pada perangkat dengan cadangan ini?'))return;
   imported.demo=false;
-  const reclassified = reclassifyUncategorized(imported);
   if(!restoreConfirmedBackup(imported))throw new Error('Gagal menyimpan cadangan. Data lama tidak diubah. Buka ulang aplikasi jika penyimpanan berubah.');
-  clearDeletionUndo();state=imported;closeDialog();render();toast(reclassified ? `Cadangan dipulihkan; ${reclassified} kategori lama diperbarui.` : 'Cadangan dipulihkan.');
+  clearDeletionUndo();state=imported;closeDialog();render();toast('Cadangan dipulihkan.');
 }
 window.handleAndroidBack = () => { const keypad=dialog.querySelector('.rupiah-keypad:not([hidden])');if(dialog.open&&keypad){keypad.querySelector('[data-key=done]').click();return;} const form=dialog.querySelector('form[data-form]')?.dataset.form; if(dialog.open && form==='category-create')categoryPicker();else if(dialog.open && form==='category-picker')backFromCategoryPicker();else if(dialog.open && form==='transaction' && !dialog.querySelector('[name=id]')?.value)backFromNewTransaction();else if(dialog.open)closeDialog();else if(ui.view==='review')setView(ui.reviewReturnView || 'dashboard');else if(ui.view!=='dashboard')setView('dashboard');else window.AndroidBridge?.exitApp(); };
 

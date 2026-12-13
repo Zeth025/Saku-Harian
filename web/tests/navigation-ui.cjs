@@ -19,7 +19,7 @@ const url='https://appassets.androidplatform.net/index.html';
     });
     await page.addInitScript(()=>{window.__prints=0;window.__exits=0;window.AndroidBridge={saveFile(){},printPage(){window.__prints++},exitApp(){window.__exits++}}});
     await page.goto(url);
-    await page.getByRole('button',{name:'Mulai dari nol'}).click();
+    assert.equal(await page.locator('.demo-banner').count(),0);
     const dialog=page.locator('dialog'), fab=page.locator('.mobile-fab'), bell=page.getByRole('button',{name:'Tinjau',exact:true});
     const nav=name=>page.locator('.mobile-nav').getByRole('button',{name,exact:true}).click();
     const back=()=>page.evaluate(()=>window.handleAndroidBack());
@@ -31,12 +31,7 @@ const url='https://appassets.androidplatform.net/index.html';
     assert.equal(await page.locator('.settings-button span').isVisible(),false);
     assert.equal(await page.getByRole('button',{name:'Setelan',exact:true}).isVisible(),true);
     let box=await fab.boundingBox();assert.equal(Math.round(box.width),44);assert.equal(Math.round(box.height),44);
-    assert.match(await page.locator('.swipe-hint').textContent(),/1\s*\/\s*4/);
-    await nav('Grafik');assert.equal(await page.locator('.mobile-nav .nav-item[aria-current=page]').textContent(),'Grafik');assert.match(await page.locator('.swipe-hint').textContent(),/4\s*\/\s*4/);
-    await nav('Ringkasan');assert.match(await page.locator('.swipe-hint').textContent(),/1\s*\/\s*4/);
-    await page.getByRole('button',{name:'Tutup petunjuk geser'}).click();
     assert.equal(await page.locator('.swipe-hint').count(),0);
-    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('saku-appearance-v1')).swipeHintSeen),true);
     await page.reload();await page.waitForSelector('.app-frame');assert.equal(await page.locator('.swipe-hint').count(),0);
 
     // There is exactly one visible add control on each of the four pages.
@@ -114,6 +109,6 @@ const url='https://appassets.androidplatform.net/index.html';
     assert.equal(await page.locator('.settings-button span').isVisible(),true);
     await page.locator('.top-add').click();assert.equal(await dialog.locator('form').getAttribute('data-form'),'category-picker');await back();
     assert.deepEqual(errors,[]);
-    console.log('PASS: four-tab navigation, one responsive add, category QRIS, review badge/back, graph/report print and persistence, CSV in settings, swipe-hint dismissal');
+    console.log('PASS: four-tab navigation, one responsive add, category QRIS, review badge/back, graph/report print and persistence, CSV in settings, no swipe hint');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

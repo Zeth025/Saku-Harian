@@ -23,7 +23,7 @@ const url='https://appassets.androidplatform.net/index.html';
     });
     await page.goto(url);
     await page.evaluate(()=>{
-      const s=JSON.parse(localStorage.getItem('saku-harian-v1')),t=s.transactions[0];
+      const s=JSON.parse(localStorage.getItem('saku-harian-v1')),t={type:'expense',amount:28000,categoryId:'food',date:new Date().toISOString(),source:'manual',status:'confirmed'};
       s.transactions.push({...t,id:'review-contrast',merchant:'Perlu diperiksa',reviewReason:'unusual'});
       localStorage.setItem('saku-harian-v1',JSON.stringify(s));
     });await page.reload();
@@ -32,7 +32,7 @@ const url='https://appassets.androidplatform.net/index.html';
     const back=()=>page.evaluate(()=>window.handleAndroidBack());
     async function contrast(scope,label){
       // Let the browser resolve inherited color-scheme/styles for the next paint.
-      await page.waitForFunction(()=>getComputedStyle(document.body).color === (document.documentElement.dataset.theme==='dark'?'rgb(242, 241, 234)':'rgb(10, 10, 10)'));
+      await page.waitForFunction(()=>{const r=document.documentElement;return r.dataset.theme==='dark' ? getComputedStyle(document.body).color==='rgb(242, 241, 234)' : getComputedStyle(document.body).color===(r.dataset.layout==='compact'?'rgb(41, 45, 34)':'rgb(10, 10, 10)')});
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       const failures=await page.evaluate(scope=>{
         const container=scope==='dialog'?document.querySelector('dialog'):document.querySelector('#app');
@@ -56,7 +56,7 @@ const url='https://appassets.androidplatform.net/index.html';
       },scope);
       assert.deepEqual(failures,[],`${label} low-contrast rendered text: ${JSON.stringify(failures.slice(0,12))}`);
     }
-    for(const [layout,layoutLabel] of [['bold','Neo'],['compact','Hifi'],['web3','Web 3']]){
+    for(const [layout,layoutLabel] of [['bold','Neo'],['compact','Ghibli'],['web3','Web 3']]){
       for(const [mode,modeLabel] of [['system','Sistem'],['light','Terang'],['dark','Gelap']]){
         for(const [palette,paletteLabel] of [['sun','Kuning'],['sky','Biru'],['mint','Mint']]){
           await page.getByRole('button',{name:'Setelan',exact:true}).click();

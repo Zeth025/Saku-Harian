@@ -38,8 +38,8 @@ const url='https://appassets.androidplatform.net/index.html';
     assert.equal(await html.getAttribute('data-layout'),'bold');assert.equal(await page.locator('.hero').count(),1);
     await page.getByRole('button',{name:'Setelan',exact:true}).click();
     const barsBefore=await page.evaluate(()=>window.__bars.length);
-    await dialog.getByRole('button',{name:'Hifi',exact:true}).click();
-    assert.equal(await html.getAttribute('data-layout'),'compact');assert.equal(await dialog.getByRole('button',{name:'Hifi',exact:true}).getAttribute('aria-pressed'),'true');
+    await dialog.getByRole('button',{name:'Ghibli',exact:true}).click();
+    assert.equal(await html.getAttribute('data-layout'),'compact');assert.equal(await dialog.getByRole('button',{name:'Ghibli',exact:true}).getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('.compact-summary-header').count(),1);assert.equal(await page.locator('.hero').count(),0);
     assert.ok(await page.evaluate(()=>window.__bars.length)>barsBefore);
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('saku-appearance-v1')).layout),'compact');
@@ -123,6 +123,6 @@ const url='https://appassets.androidplatform.net/index.html';
     }
     if(process.env.SAKU10_COMPACT_SCREENSHOT)await page.screenshot({path:process.env.SAKU10_COMPACT_SCREENSHOT,fullPage:true});
     assert.deepEqual(errors,[]);
-    console.log('PASS: Hifi dashboard local month/day totals, pending/legacy exclusions, negative balance, edit/review, 50-row limit and month-filtered list');
+    console.log('PASS: Ghibli dashboard local month/day totals, pending/legacy exclusions, negative balance, edit/review, 50-row limit and month-filtered list');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

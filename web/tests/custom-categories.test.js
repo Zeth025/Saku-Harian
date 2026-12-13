@@ -50,7 +50,7 @@ test('grafik dan CSV memakai kategori kustom, warna aman, dan mendukung nama Uni
   assert.ok(prepareCSV(parseCSV(protectedCsv),dangerous).valid.some(x=>x.categoryId==='custom-formula'));
   dangerous.customCategories.push({id:'custom-symbol',name:'☕',type:'expense',color:'#588CF9',icon:'coffee'});
   const blank=prepareCSV(parseCSV('tanggal,jenis,jumlah,merchant,kategori\n2026-04-10,pengeluaran,1000,X,'),dangerous);
-  assert.equal(blank.valid[0].categoryId,'auto');
+  assert.equal(blank.valid[0].categoryId,'uncategorized');
   const symbol=prepareCSV(parseCSV('tanggal,jenis,jumlah,merchant,kategori\n2026-04-10,pengeluaran,1000,X,☕'),dangerous);
   assert.equal(symbol.valid[0].categoryId,'custom-symbol');
   assert.equal(t.accountId,'');

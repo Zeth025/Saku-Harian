@@ -59,7 +59,7 @@ export function prepareCSV(rows, state) {
     const error = !date ? 'tanggal tidak valid' : signed === null || signed === 0 ? 'jumlah tidak valid' : !type ? 'jenis tidak dikenali' : type === 'transfer' ? 'transfer lama tidak dapat diimpor dalam mode manual' : status && !['confirmed', 'terkonfirmasi', 'selesai'].includes(status) ? 'status belum terkonfirmasi; baris tidak diimpor' : !merchant ? 'merchant/keterangan kosong' : '';
     if (error) { errors.push(`Baris ${line}: ${error}`); continue; }
     // Legacy account columns, if supplied, are ignored; no selection is required.
-    valid.push({ accountId:'', destinationAccountId:'', date, type, amount:Math.abs(signed), merchant:merchant.slice(0,150), categoryId:cat?.id || 'auto', externalRef:pick(data,'referensi','reference','id_transaksi').slice(0,100), note:pick(data,'catatan','note').slice(0,500), source:'import', status:'confirmed' });
+    valid.push({ accountId:'', destinationAccountId:'', date, type, amount:Math.abs(signed), merchant:merchant.slice(0,150), categoryId:cat?.id || 'uncategorized', externalRef:pick(data,'referensi','reference','id_transaksi').slice(0,100), note:pick(data,'catatan','note').slice(0,500), source:'import', status:'confirmed' });
   }
   return { valid, errors };
 }

@@ -6,7 +6,6 @@ export function installNavSwipe({
   isDialogOpen,
   getView,
   views,
-  markSwipeHintSeen,
   setView,
 }) {
   // Swipe starts only on a bottom navigation tab. Forms, modals, and
@@ -108,7 +107,6 @@ export function installNavSwipe({
         };
       const next = adjacentView(getView(), views, step);
       if (next) {
-        markSwipeHintSeen();
         setView(next, start.offset);
       }
     },

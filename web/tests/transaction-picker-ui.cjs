@@ -18,7 +18,7 @@ const url='https://appassets.androidplatform.net/index.html';
       return route.abort();
     });
     await page.addInitScript(()=>{window.__exitCount=0;window.AndroidBridge={saveFile(){},printPage(){},exitApp(){window.__exitCount++}}});
-    await page.goto(url);await page.getByRole('button',{name:'Mulai dari nol'}).click();
+    await page.goto(url);assert.equal(await page.locator('.demo-banner').count(),0);
     const dialog=page.locator('dialog');
     const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('saku-harian-v1')));
     const topAdd=()=>page.locator('.mobile-fab').click();
@@ -97,9 +97,9 @@ const url='https://appassets.androidplatform.net/index.html';
     await dialog.locator('[name=amount]').fill('25000');await dialog.locator('[name=merchant]').fill('Gaji baru');
     await dialog.getByRole('button',{name:'Simpan transaksi'}).click();await dialog.waitFor({state:'hidden'});
     let saved=await state();assert.equal(saved.transactions.length,1);assert.equal(saved.transactions[0].categoryId,'salary');assert.equal(saved.transactions[0].type,'income');
-    // 'auto' exists in both tabs: a change of type must still start a new draft.
-    await topAdd();await pick('auto');await dialog.locator('[name=merchant]').fill('Isi otomatis lama');await dialog.locator('[name=amount]').fill('10000');
-    await dialog.locator('[data-action=open-category-picker]').click();await dialog.locator('[data-action=picker-type][data-value=income]').click();await pick('auto');
+    // A change of type must still start a new draft.
+    await topAdd();await pick('food');await dialog.locator('[name=merchant]').fill('Isi otomatis lama');await dialog.locator('[name=amount]').fill('10000');
+    await dialog.locator('[data-action=open-category-picker]').click();await dialog.locator('[data-action=picker-type][data-value=income]').click();await pick('salary');
     assert.equal(await dialog.locator('[name=type]').inputValue(),'income');
     assert.equal(await dialog.locator('[name=merchant]').inputValue(),'');assert.equal(await dialog.locator('[name=amount]').inputValue(),'');
     await dialog.getByRole('button',{name:'Batal',exact:true}).click();await dialog.waitFor({state:'hidden'});
@@ -142,7 +142,7 @@ const url='https://appassets.androidplatform.net/index.html';
     await page.getByRole('button',{name:'Lihat transaksi Benang'}).click();
     assert.equal(await dialog.locator('[name=amount]').inputValue(),'Rp 7.200');assert.equal(await dialog.locator('[name=categoryId]').inputValue(),own.id);
     await dialog.getByRole('button',{name:'Batal',exact:true}).click();
-    saved=await state();assert.equal(saved.rules.find(r=>r.pattern==='benang').categoryId,own.id);
+    saved=await state();assert.equal(saved.rules.some(r=>r.pattern==='benang'),false);
     // Changing the object of a saved transaction must retain its existing fields.
     await page.getByRole('button',{name:'Lihat transaksi Benang'}).click();
     await dialog.locator('[data-action=open-category-picker]').click();await pick('pets');

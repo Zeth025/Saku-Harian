@@ -8,8 +8,8 @@ android {
         minSdk 26
         targetSdk 35
         // Use -PsakuVersionCode/-PsakuVersionName only when producing a test update.
-        versionCode ((project.findProperty('sakuVersionCode') ?: '22').toString().toInteger())
-        versionName ((project.findProperty('sakuVersionName') ?: '1.0.0').toString())
+        versionCode ((project.findProperty('sakuVersionCode') ?: '23').toString().toInteger())
+        versionName ((project.findProperty('sakuVersionName') ?: '1.1.0').toString())
         testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
     buildTypes {

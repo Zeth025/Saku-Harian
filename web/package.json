@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/build-android.mjs",
     "test": "node --test tests/*.test.js",
-    "test:e2e": "node tests/e2e.cjs && node tests/navigation-ui.cjs && node tests/mobile-ui.cjs && node tests/transaction-picker-ui.cjs && node tests/planning-ui.cjs && node tests/corrupt-storage-ui.cjs",
+    "test:e2e": "node tests/e2e.cjs && node tests/navigation-ui.cjs && node tests/mobile-ui.cjs && node tests/transaction-picker-ui.cjs && node tests/planning-ui.cjs && node tests/corrupt-storage-ui.cjs && node tests/three-appearances-ui.cjs && node tests/appearance-matrix-ui.cjs",
     "lint": "eslint src",
     "format:modules": "prettier --write src/lib/storage.js src/ui/icon-feedback.js src/ui/nav-swipe.js src/ui/planning-dialogs.js src/ui/rupiah-keypad.js"
   },

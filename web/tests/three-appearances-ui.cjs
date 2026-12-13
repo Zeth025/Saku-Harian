@@ -40,9 +40,9 @@ const url='https://appassets.androidplatform.net/index.html';
     const back=()=>page.evaluate(()=>window.handleAndroidBack());
     const labels=[['Ringkasan','dashboard'],['Transaksi','transactions'],['Anggaran','budgets'],['Grafik','charts']];
     const seen={};
-    for(const [layout,label] of [['bold','Neo'],['compact','Hifi'],['web3','Web 3']]){
+    for(const [layout,label] of [['bold','Neo'],['compact','Ghibli'],['web3','Web 3']]){
       await page.getByRole('button',{name:'Setelan',exact:true}).click();
-      assert.deepEqual(await dialog.locator('[data-action=appearance-layout]').allTextContents(),['Neo','Hifi','Web 3']);
+      assert.deepEqual(await dialog.locator('[data-action=appearance-layout]').allTextContents(),['Neo','Ghibli','Web 3']);
       assert.equal(await dialog.getByRole('button',{name:'Bold',exact:true}).count(),0);
       assert.equal(await dialog.getByRole('button',{name:'Ringkas',exact:true}).count(),0);
       await dialog.getByRole('button',{name:'Kuning',exact:true}).click();
@@ -59,10 +59,17 @@ const url='https://appassets.androidplatform.net/index.html';
       seen[layout]=await nav.evaluate(el=>{const s=getComputedStyle(el),f=getComputedStyle(el.querySelector('.mobile-fab'));return {radius:s.borderRadius,border:s.borderTopWidth,fab:f.backgroundColor}});
       assert.equal(await navButton('Ringkasan').getAttribute('aria-current'),'page');
       if(layout!=='bold'){
-        assert.equal(await page.locator(`.${layout==='compact'?'hifi':'web3'}-scene`).count(),1);
+        assert.equal(await page.locator(`.${layout==='compact'?'ghibli':'web3'}-scene`).count(),1);
         const image=page.locator('.theme-scene-art');
         await image.evaluate(el=>el.decode());
         assert.equal(await image.evaluate(el=>el.complete&&el.naturalWidth>0&&el.currentSrc.startsWith('blob:')),true,'art is bundled and decodable offline');
+        const mascot=page.locator('[data-action=play-mascot]');
+        await mascot.tap();
+        assert.equal(await image.evaluate(el=>el.getAnimations().length),0,'reduced motion');
+        await page.emulateMedia({reducedMotion:'no-preference'});
+        await mascot.tap();
+        assert.equal(await image.evaluate(el=>el.getAnimations().length),1,'mascot animates on tap');
+        await page.emulateMedia({reducedMotion:'reduce'});
         await page.locator('[data-dashboard-year]').selectOption('2025');await page.locator('[data-dashboard-month]').selectOption('06');
         assert.equal(await page.locator('[data-summary-expense]').textContent(),'90.000');
         assert.equal(await page.locator('[data-summary-income]').textContent(),'150.000');
@@ -113,13 +120,13 @@ const url='https://appassets.androidplatform.net/index.html';
     }
     assert.equal(new Set(Object.values(seen).map(x=>JSON.stringify(x))).size,3,`navigation styles must be distinct: ${JSON.stringify(seen)}`);
     assert.notEqual(seen.bold.fab,seen.compact.fab);assert.notEqual(seen.compact.fab,seen.web3.fab);assert.notEqual(seen.bold.fab,seen.web3.fab);
-    await page.getByRole('button',{name:'Setelan',exact:true}).click();await dialog.getByRole('button',{name:'Hifi',exact:true}).click();
+    await page.getByRole('button',{name:'Setelan',exact:true}).click();await dialog.getByRole('button',{name:'Ghibli',exact:true}).click();
     const fabColor=async()=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));return fab.evaluate(el=>getComputedStyle(el).backgroundColor)};
     const sun=await fabColor();
     await dialog.getByRole('button',{name:'Biru',exact:true}).click();const sky=await fabColor();
     await dialog.getByRole('button',{name:'Mint',exact:true}).click();const mint=await fabColor();
-    assert.equal(new Set([sun,sky,mint]).size,3,`Hifi nav reflects the accent choice: ${[sun,sky,mint].join(', ')}`);
+    assert.equal(new Set([sun,sky,mint]).size,3,`Ghibli nav reflects the accent choice: ${[sun,sky,mint].join(', ')}`);
     assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
-    console.log('PASS: Neo/Hifi/Web 3 styles, offline illustrations, distinct responsive accessible navigation, preserved data and monthly accounting');
+    console.log('PASS: Neo/Ghibli/Web 3 styles, offline illustrations, distinct responsive accessible navigation, preserved data and monthly accounting');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -25,7 +25,7 @@ export function demoState() {
 export function loadState() {
   const data = readSavedLedger();
   if (data) return data;
-  return storageRecovery() ? {...emptyState(),storageError:true} : demoState();
+  return storageRecovery() ? {...emptyState(),storageError:true} : emptyState();
 }
 export function accountBalance(state, accountId) {
   const account = state.accounts.find(a => a.id === accountId); if (!account) return 0;
