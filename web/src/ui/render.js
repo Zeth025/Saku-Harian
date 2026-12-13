@@ -2,7 +2,7 @@ import { dailyAllowance, monthlyBills } from '../lib/planning.js';
 import { categoryIcon } from "./category-icons.js";
 import { icon } from './icons.js';
 import { ghibliScenery, web3Sticker } from './illustrations.js';
-import { EXPENSE_CATEGORIES, allCategories, expenseCategories, category, categoryHex } from '../lib/categories.js';
+import { allCategories, expenseCategories, category, categoryHex } from '../lib/categories.js';
 import { esc, money, shortMoney, dateLabel, monthLabel } from '../lib/format.js';
 import { totals, categorySpend, reviewItems } from '../lib/ledger.js';
 import { monthKey, parseMonth, shiftMonth, monthText, chartBreakdown, percentText, spendingIncrease } from '../lib/charts.js';
@@ -18,7 +18,10 @@ const smallIcon = (name, color, size = 21) => {
   const hex=typeof color==='string' && /^#[0-9a-fA-F]{6}$/.test(color)?color:'';
   return `<span class="icon-box ${named}" ${hex?`style="background:${hex};color:#11141B"`:''}>${categoryIcon(name,size)}</span>`;
 };
-const navButton = ([id, glyph, label], active) => `<button type="button" class="nav-item ${active ? 'active' : ''}" data-action="nav" data-view="${id}" ${active ? 'aria-current="page"' : ''}>${categoryIcon(glyph,22)}<span>${label}</span></button>`;
+const summaryCategories = ['food-only','drinks','transport','shopping','bills'];
+const outlines={house:'M3 10 12 3l9 7v10H3z M9 20v-7h6v7',receipt:'M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h8',wallet:'M3 5h16v14H3z M19 9h-6v6h6 M15 12h.1', 'chart-bar':'M3 3v18h18 M7 17v-5h3v5 M12 17V8h3v9 M17 17V5h3v12'};
+const navOutline=glyph=>`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${outlines[glyph]}"/></svg>`;
+const navButton = ([id, glyph, label], active) => `<button type="button" class="nav-item ${active ? 'active' : ''}" data-action="nav" data-view="${id}" ${active ? 'aria-current="page"' : ''}>${active ? categoryIcon(glyph,22) : navOutline(glyph)}<span>${label}</span></button>`;
 function transactionAmount(t) {
   if (t.amount === null || t.amount === undefined) return '<span class="tx-amount muted">Belum diisi</span>';
   const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '−' : t.type === 'adjustment' ? (t.direction === 'in' ? '+' : '−') : '';
@@ -50,20 +53,20 @@ function budgetMini(state) {
   return general+ids.map(id=>{const c=category(id,state),spent=categorySpend(state,id),max=state.budgets[id],pct=Math.round(spent/max*100),color=categoryHex(c);return `<div class="mini-budget"><div class="budget-label"><span><i class="color-dot" style="background:${color}"></i>${esc(c.short)}</span><strong>${pct}%</strong></div><div class="progress"><span style="width:${Math.min(100,pct)}%;background:${color}"></span></div><div class="budget-meta">${shortMoney(spent)} dari ${shortMoney(max)}${pct>=100?' · Melebihi batas':pct>=80?' · Hampir habis':''}</div></div>`;}).join('');
 }
 function categoryCards(state) {
-  return EXPENSE_CATEGORIES.slice(0,4).map(c => {
+  return summaryCategories.map(id => {
+    const c=category(id,state);
     const spend = categorySpend(state,c.id); const count = totals(state).monthly.filter(t => t.type === 'expense' && t.categoryId === c.id).length;
-    return `<button class="folder-card" data-action="filter-category" data-category="${c.id}"><span class="folder-tab ${c.color}"></span><span class="folder-body"><span class="folder-top">${smallIcon(c.icon,c.color,22)}<span class="folder-meta">${count} transaksi<br>bulan ini</span>${icon('arrow',16,'folder-arrow')}</span><span class="folder-name">${esc(c.short)}</span><span class="folder-amount">${money(spend)}</span></span></button>`;
+    return `<button class="folder-card" data-action="filter-category" data-category="${c.id}"><span class="folder-tab" style="background:${categoryHex(c)}"></span><span class="folder-body"><span class="folder-top">${smallIcon(c.icon,c.color,22)}<span class="folder-meta">${count} transaksi<br>bulan ini</span>${icon('arrow',16,'folder-arrow')}</span><span class="folder-name">${esc(c.short)}</span><span class="folder-amount">${money(spend)}</span></span></button>`;
   }).join('');
 }
 function demoBanner(state) { return state.demo ? `<div class="demo-banner"><span class="demo-icon">${icon('sparkle',18)}</span><span><b>Ini data contoh.</b> Mulai dari nol sebelum memasukkan data pribadimu.</span><button data-action="clear-demo">Mulai dari nol ${icon('arrow',16)}</button></div>` : ''; }
 function dashboard(state) {
-  const sum = totals(state), recent = [...state.transactions].sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,5), review = reviewItems(state).length;
+  const sum = totals(state), recent = [...state.transactions].sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,5);
   return `${demoBanner(state)}
   <div class="hero">
     <div class="hero-copy"><div class="eyebrow"><span class="eyebrow-spark">✳</span> KEUANGAN LEBIH TENANG</div><h1>Uang rapi.<br>Hati happy<span class="period">.</span></h1><p>Semua cerita uangmu, di satu tempat. Mulai dari langkah kecil hari ini.</p><div class="hero-note">${icon('shield',16)} Tanpa password, PIN, atau OTP.</div></div>
     <div class="balance-wrap"><span class="balance-tab yellow">RINGKASANMU</span><div class="balance-card card"><div class="balance-top"><div><div class="overline">TOTAL SALDO CATATAN</div><p class="balance-sub">${state.accounts.some(a=>Number(a.openingBalance)) || state.transactions.some(t=>t.type==='adjustment' && t.status==='confirmed') ? 'Termasuk saldo awal/penyesuaian lama · bukan saldo bank' : 'Pemasukan dikurangi pengeluaran · bukan saldo bank'}</p></div><span class="balance-icon">${icon('wallet',24)}</span></div><div class="balance-number">${money(sum.balance)}</div><div class="balance-divider"></div><div class="balance-stats"><div><span class="stat-icon green">${icon('arrow-down-left',16)}</span><span><small>MASUK BULAN INI</small><strong>+ ${money(sum.income)}</strong></span></div><div><span class="stat-icon pink">${icon('arrow-up-right',16)}</span><span><small>KELUAR BULAN INI</small><strong>− ${money(sum.expense)}</strong></span></div></div></div><span class="balance-sticker">${icon('sparkle',20)} <span>GOOD<br>WITH MONEY</span></span></div>
   </div>
-  ${review ? `<div class="attention-banner">${icon('warning',20)} <span><b>${review} catatan perlu ditinjau.</b> Cek agar catatanmu tetap rapi.</span><button data-action="nav" data-view="review">Tinjau sekarang ${icon('arrow',16)}</button></div>` : ''}
   ${planningCards(state)}
   <section class="section categories-section">${sectionHeader('BIAR LEBIH KEBACA', 'Ke mana uang pergi?', 'go-budgets', 'Lihat semua')}<div class="category-grid">${categoryCards(state)}</div></section>
   <section class="section dashboard-bottom"><div class="recent-column">${sectionHeader('TERBARU', 'Aktivitas terakhir', 'go-transactions', 'Semua transaksi')}<div class="card transaction-card">${recent.length ? recent.map(t=>transactionRow(t,state)).join('') : emptyBox('Belum ada transaksi', addEmptyHint)}</div></div><div class="budget-column">${sectionHeader('ANGGARAN', 'Jaga anggaran', 'go-budgets', 'Atur')}<div class="card budget-card"><div class="budget-intro"><span class="icon-box yellow">${icon('target',21)}</span><span><b>Pelan-pelan, konsisten.</b><small>Pantau batas pengeluaranmu.</small></span></div>${budgetMini(state)}</div></div></section>`;
@@ -86,12 +89,9 @@ function compactTransactionRow(t,state) {
 // A real monthly category grid, not sample figures. It uses the same confirmed
 // expense breakdown as Grafik; unused slots mirror Neo's familiar categories.
 function compactCategoryGrid(state, selected) {
-  const highlights=chartBreakdown(state.transactions,selected,'expense',state).items.slice(0,4);
-  const seen=new Set(highlights.map(item=>item.id));
-  for (const c of EXPENSE_CATEGORIES.slice(0,4)) {
-    if (highlights.length===4) break;
-    if (!seen.has(c.id)) { highlights.push({id:c.id,amount:0,count:0}); seen.add(c.id); }
-  }
+  const ranked=chartBreakdown(state.transactions,selected,'expense',state).items;
+  const ids=['food-only','drinks',...ranked.map(item=>item.id).filter(id=>id!=='food'),...summaryCategories];
+  const highlights=[...new Set(ids)].slice(0,4).map(id=>ranked.find(item=>item.id===id) ?? {id,amount:0,count:0});
   const cards=highlights.map(item=>{
     const c=category(item.id,state), name=c.short || c.name;
     return `<button type="button" class="compact-category-card" data-action="filter-category" data-category="${esc(c.id)}" data-month="${esc(selected)}" aria-label="Lihat kategori ${esc(c.name)}, ${esc(monthText(selected))}: ${esc(money(item.amount))}, ${item.count} transaksi terkonfirmasi"><span class="compact-category-top"><span class="compact-category-icon" style="--category-color:${categoryHex(c)}" aria-hidden="true">${categoryIcon(c.icon,20)}</span><span class="compact-category-arrow" aria-hidden="true">${icon('arrow',15)}</span></span><span class="compact-category-name">${esc(name)}</span><strong class="compact-category-amount">${esc(money(item.amount))}</strong><span class="compact-category-count">${item.count} transaksi</span><span class="compact-category-spark" aria-hidden="true">✳</span></button>`;
@@ -105,7 +105,7 @@ function compactDashboard(state, ui, layout = 'compact', palette = 'sun') {
   // existing report, the monthly balance here is income minus expense, not a bank balance.
   const summary=totals(state,reference), monthlyBalance=summary.income-summary.expense;
   const rows=state.transactions.filter(t=>t && localMonthMatches(t.date,parsed));
-  const groups=groupByLocalDay(rows), review=reviewItems(state).length;
+  const groups=groupByLocalDay(rows);
   let remaining=50;
   const days=groups.map(group=>{
     const visible=group.transactions.slice(0,remaining); remaining-=visible.length;
@@ -128,7 +128,7 @@ function compactDashboard(state, ui, layout = 'compact', palette = 'sun') {
       <div class="compact-summary-grid"><div class="compact-stat"><span class="compact-stat-icon" aria-hidden="true">${icon('arrow-up-right',14)}</span><span class="compact-stat-label">Pengeluaran</span><strong data-summary-expense>${plainNumber(summary.expense)}</strong></div><div class="compact-stat"><span class="compact-stat-icon" aria-hidden="true">${icon('arrow-down-left',14)}</span><span class="compact-stat-label">Pemasukan</span><strong data-summary-income>${plainNumber(summary.income)}</strong></div><div class="compact-stat"><span class="compact-stat-icon" aria-hidden="true">${icon('wallet',14)}</span><span class="compact-stat-label">Saldo</span><strong data-summary-balance>${plainNumber(monthlyBalance)}</strong></div></div>
     </section>
     <p class="compact-balance-note">Saldo adalah selisih pemasukan dan pengeluaran bulan terpilih, bukan saldo bank; penyesuaian lama tidak termasuk.</p>
-    ${demoBanner(state)}${review?`<div class="compact-review">${icon('bell',16)} <span>${review} catatan perlu ditinjau</span><button type="button" data-action="nav" data-view="review">Tinjau ${icon('chevron',15)}</button></div>`:''}
+    ${demoBanner(state)}
     ${planningCards(state)}
     ${compactCategoryGrid(state,selected)}
     <section class="compact-ledger" aria-label="Transaksi ${esc(monthText(selected))}"><div class="compact-ledger-title"><div><span>CATATAN TERBARU</span><h2>Aktivitasmu</h2></div><small>${esc(monthText(selected))}</small></div>${days || `<p class="compact-empty">Belum ada transaksi bulan ini. ${addEmptyHint}</p>`}${rows.length?`<button type="button" class="compact-see-all" data-action="show-month-transactions">Lihat semua ${icon('arrow',15)}</button>`:''}</section>
@@ -235,13 +235,12 @@ export function renderApp(state, ui, appearance = {}, recovery = null) {
     const corrupt=recovery.kind==='corrupt';
     return `<main class="storage-recovery card"><span class="section-kicker">PEMULIHAN DATA</span><h1>${corrupt?'Data belum bisa dibaca':'Penyimpanan tidak bisa diakses'}</h1><p>${corrupt?'Pencatatan dinonaktifkan sementara agar data asli tidak tertimpa.':'Pencatatan dinonaktifkan. Coba buka ulang aplikasi setelah penyimpanan kembali tersedia.'}</p><p>${corrupt?(recovery.copied?'Salinan data mentah tersimpan di perangkat.':'Salinan belum dapat disimpan, tetapi data asli tidak ditimpa.'):''}</p><div class="planning-actions">${corrupt?'<button type="button" class="button white" data-action="export-recovery">Ekspor data mentah</button><button type="button" class="button yellow" data-action="restore-json">Pulihkan cadangan JSON</button>':''}<button type="button" class="button white" data-action="retry-storage">Coba lagi</button></div>${corrupt?'<p class="form-help">Ekspor mentah bukan cadangan siap impor dan bisa berisi data pribadi. Simpan di tempat aman.</p>':''}</main><div id="toast" class="toast" role="status" aria-live="polite"></div>`;
   }
-  const count=reviewItems(state).length, title = ui.view==='review' ? 'Tinjau' : NAV.find(n=>n[0]===ui.view)?.[2] || 'Ringkasan';
+  const title = ui.view==='review' ? 'Tinjau' : NAV.find(n=>n[0]===ui.view)?.[2] || 'Ringkasan';
   const compact = appearance.layout==='compact' || appearance.layout==='web3';
   const content = ({ dashboard:s=>compact?compactDashboard(s,ui,appearance.layout,appearance.palette):dashboard(s), transactions:s=>transactionsView(s,ui), budgets:s=>budgetsView(s,ui), charts:s=>graphPage(s,ui), review:reviewView })[ui.view]?.(state) || dashboard(state);
   const tabs = NAV.map(tab => navButton(tab, ui.view === tab[0]));
   const nav = tabs.join('');
   const fab = `<button type="button" class="mobile-fab" data-action="add-transaction" aria-label="Tambah transaksi" title="Tambah transaksi">${icon('plus',28)}</button>`;
-  const mobileNav = tabs.slice(0,2).join('') + fab + tabs.slice(2).join('');
-  const reviewButton = `<button type="button" class="icon-button review-bell" data-action="nav" data-view="review" aria-label="Tinjau" title="Tinjau">${icon('bell',20)}${count ? `<span class="nav-count" aria-hidden="true">${count>99?'99+':count}</span>` : ''}</button>`;
-  return `<div class="page-decor decor-pink"></div><div class="page-decor decor-purple"></div><div class="app-frame"><aside class="sidebar"><button class="brand" data-action="nav" data-view="dashboard" aria-label="Saku Harian, ke ringkasan"><span class="brand-mark">s<span>.</span></span><span class="brand-text">saku<span>harian</span><small>UANGMU, CERITAMU.</small></span></button><div class="sidebar-label">MENU UTAMA</div><nav class="side-nav" aria-label="Navigasi utama">${nav}</nav><div class="sidebar-bottom"><div class="privacy-card"><span class="privacy-icon">${icon('shield',20)}</span><b>Privasi dulu.</b><p>Data tersimpan di aplikasi ini, bukan di server.</p><button data-action="settings">Pelajari ${icon('arrow',14)}</button></div><div class="sidebar-caption">Dibuat untuk hari yang lebih rapi <span>✳</span></div></div></aside><div class="workspace"><header class="topbar"><div class="mobile-brand"><span class="brand-mark">s<span>.</span></span><b>saku<span>harian</span></b></div><div class="breadcrumbs"><span>SAKU HARIAN</span><b>/</b><strong>${esc(title.toUpperCase())}</strong></div><div class="top-actions"><span class="today">${icon('calendar',16)} ${esc(dateLabel(new Date(), {day:'numeric',month:'short',year:'numeric'}))}</span>${reviewButton}<button class="icon-button settings-button" data-action="settings" aria-label="Setelan" title="Setelan">${categoryIcon('gear',21)} <span>Setelan</span></button><button class="top-add" data-action="add-transaction">${icon('plus',18)} <span>Tambah</span></button></div></header><main class="content${compact && ui.view==='dashboard'?' compact-dashboard-content':''}" id="main-content">${state.storageError?'<div class="attention-banner"><b>Penyimpanan browser tidak dapat dibaca. Periksa izin browser sebelum menyimpan data.</b></div>':''}${content}<footer class="app-footer"><span>SAKU HARIAN © ${new Date().getFullYear()}</span><span>Dibuat dengan niat baik, untuk uang yang lebih rapi.</span></footer></main></div></div><nav class="mobile-nav" aria-label="Navigasi seluler">${mobileNav}</nav><div id="toast" class="toast" role="status" aria-live="polite"></div>`;
+  const mobileNav = tabs.slice(0,2).join('') + fab + tabs.slice(2).join('') + `<button type="button" class="nav-settings" data-action="settings" aria-label="Setelan" title="Setelan">${categoryIcon('gear',20)}</button>`;
+  return `<div class="page-decor decor-pink"></div><div class="page-decor decor-purple"></div><div class="app-frame"><aside class="sidebar"><button class="brand" data-action="nav" data-view="dashboard" aria-label="Saku Harian, ke ringkasan"><span class="brand-mark">s<span>.</span></span><span class="brand-text">saku<span>harian</span><small>UANGMU, CERITAMU.</small></span></button><div class="sidebar-label">MENU UTAMA</div><nav class="side-nav" aria-label="Navigasi utama">${nav}</nav><div class="sidebar-bottom"><div class="privacy-card"><span class="privacy-icon">${icon('shield',20)}</span><b>Privasi dulu.</b><p>Data tersimpan di aplikasi ini, bukan di server.</p></div><div class="sidebar-caption">Dibuat untuk hari yang lebih rapi <span>✳</span></div></div></aside><div class="workspace"><header class="topbar"><div class="mobile-brand"><span class="brand-mark">s<span>.</span></span><b>saku<span>harian</span></b></div><div class="breadcrumbs"><span>SAKU HARIAN</span><b>/</b><strong>${esc(title.toUpperCase())}</strong></div><div class="top-actions"><span class="today">${icon('calendar',16)} ${esc(dateLabel(new Date(), {day:'numeric',month:'short',year:'numeric'}))}</span><button class="top-add" data-action="add-transaction">${icon('plus',18)} <span>Tambah</span></button></div></header><main class="content${compact && ui.view==='dashboard'?' compact-dashboard-content':''}" id="main-content">${state.storageError?'<div class="attention-banner"><b>Penyimpanan browser tidak dapat dibaca. Periksa izin browser sebelum menyimpan data.</b></div>':''}${content}<footer class="app-footer"><span>SAKU HARIAN © ${new Date().getFullYear()}</span><span>Dibuat dengan niat baik, untuk uang yang lebih rapi.</span></footer></main></div></div><nav class="mobile-nav" aria-label="Navigasi seluler">${mobileNav}</nav><div id="toast" class="toast" role="status" aria-live="polite"></div>`;
 }

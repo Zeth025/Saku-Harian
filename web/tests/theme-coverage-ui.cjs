@@ -36,7 +36,7 @@ const url='https://appassets.androidplatform.net/index.html';
     const back=()=>page.evaluate(()=>window.handleAndroidBack());
     const signature=async locator=>locator.first().evaluate(el=>{const s=getComputedStyle(el);return [s.backgroundColor,s.borderTopWidth,s.borderRadius,s.boxShadow].join('|')});
     const signatures={},categoryOrders={},labels={};
-    for(const [layout,label] of [['bold','Neo'],['compact','Ghibli'],['web3','Web 3']]){
+    for(const [layout,label] of [['bold','01 / INK'],['compact','02 / MOSS'],['web3','03 / PIXEL']]){
       await openSettings();await dialog.getByRole('button',{name:label,exact:true}).click();
       signatures[layout]={settings:await signature(dialog.locator('.settings-group'))};
       await closeSettings();
@@ -55,7 +55,6 @@ const url='https://appassets.androidplatform.net/index.html';
       signatures[layout].chartRow=await signature(page.locator('.graph-category'));
       await page.locator('[data-action=graph-tab][data-value=reports]').click();
       signatures[layout].report=await signature(page.locator('.report-stat'));
-      await page.locator('.review-bell').click();
       assert.ok(await page.locator('.review-card').count()>0);
       signatures[layout].review=await signature(page.locator('.review-card'));
       await page.locator('.mobile-fab').click();
@@ -80,7 +79,7 @@ const url='https://appassets.androidplatform.net/index.html';
     assert.deepEqual(labels.bold,labels.compact);assert.deepEqual(labels.bold,labels.web3);
 
     // Category-grid tiles remain tappable and within the viewport on small phones.
-    for(const [layout,label] of [['bold','Neo'],['compact','Ghibli'],['web3','Web 3']]){
+    for(const [layout,label] of [['bold','01 / INK'],['compact','02 / MOSS'],['web3','03 / PIXEL']]){
       await openSettings();await dialog.getByRole('button',{name:label,exact:true}).click();await closeSettings();
       for(const width of [300,320,360,390,420,600]){
         await page.setViewportSize({width,height:740});await page.locator('.mobile-fab').click();
@@ -94,7 +93,7 @@ const url='https://appassets.androidplatform.net/index.html';
     }
 
     // Dark-mode reports remain readable and free of decorative shadows when printed.
-    for(const label of ['Ghibli','Web 3']){
+    for(const label of ['02 / MOSS','03 / PIXEL']){
       await openSettings();await dialog.getByRole('button',{name:label,exact:true}).click();
       await dialog.getByRole('button',{name:'Gelap',exact:true}).click();await closeSettings();
       await go('charts');await page.locator('[data-action=graph-tab][data-value=reports]').click();
@@ -110,7 +109,7 @@ const url='https://appassets.androidplatform.net/index.html';
 
     // Swapping accents updates the actual offline landscape immediately and
     // does not rerender the page or disturb a draft/ledger.
-    await go('dashboard');await openSettings();await dialog.getByRole('button',{name:'Terang',exact:true}).click();await dialog.getByRole('button',{name:'Ghibli',exact:true}).click();
+    await go('dashboard');await openSettings();await dialog.getByRole('button',{name:'Terang',exact:true}).click();await dialog.getByRole('button',{name:'02 / MOSS',exact:true}).click();
     await page.locator('.ghibli-art').evaluate(el=>el.dataset.sentinel='same-node');
     const snapshots={};
     for(const name of ['Kuning','Biru','Mint','Kuning']){
@@ -127,8 +126,8 @@ const url='https://appassets.androidplatform.net/index.html';
       snapshots[name]=shot;
     }
     assert.equal(new Set(Object.values(snapshots).map(s=>s.src)).size,1,'art stays the same across accents');
-    await dialog.getByRole('button',{name:'Mint',exact:true}).click();await dialog.getByRole('button',{name:'Web 3',exact:true}).click();
-    await dialog.getByRole('button',{name:'Ghibli',exact:true}).click();
+    await dialog.getByRole('button',{name:'Mint',exact:true}).click();await dialog.getByRole('button',{name:'03 / PIXEL',exact:true}).click();
+    await dialog.getByRole('button',{name:'02 / MOSS',exact:true}).click();
     const image=page.locator('.ghibli-art');await image.evaluate(el=>el.decode());
     assert.equal(await image.evaluate(el=>el.currentSrc),snapshots.Mint.src,'Ghibli initial render should use the stored accent');
     assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('saku-harian-v1'))),before);

@@ -67,16 +67,8 @@ const url='https://appassets.androidplatform.net/index.html';
       s.transactions=Array.from({length:3},(_,i)=>({id:`review-${i}`,accountId:'',destinationAccountId:'',date:d,type:'expense',amount:1000+i,merchant:`Item ${i}`,categoryId:'food',confidence:1,categoryVia:'kategori terpilih',source:'manual',sources:['manual'],status:'confirmed',reviewReason:'unusual',note:'',externalRef:'',createdAt:d,updatedAt:d}));
       localStorage.setItem('saku-harian-v1',JSON.stringify(s));
     });
-    await page.reload();await nav('Anggaran');assert.equal(await bell.locator('.nav-count').textContent(),'3');
-    await bell.click();assert.match(await page.locator('.content h1').textContent(),/Perlu ditinjau/);
-    await page.getByRole('button',{name:'Setelan',exact:true}).click();
-    await back();await dialog.waitFor({state:'hidden'});assert.match(await page.locator('.content h1').textContent(),/Perlu ditinjau/);
-    for(const remaining of [2,1,0]) {
-      await page.locator('[data-action=dismiss-review]').first().click();
-      if(remaining)assert.equal(await bell.locator('.nav-count').textContent(),String(remaining));
-      else assert.equal(await bell.locator('.nav-count').count(),0);
-    }
-    await back();assert.equal(await active(),'budgets');
+    await page.reload();await nav('Anggaran');assert.equal(await bell.count(),0);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('saku-harian-v1')).transactions.length),3);
     await nav('Grafik');
     assert.equal(await page.locator('[data-action=graph-tab][data-value=charts]').getAttribute('aria-pressed'),'true');
     await page.locator('[data-action=graph-tab][data-value=reports]').click();
@@ -86,7 +78,6 @@ const url='https://appassets.androidplatform.net/index.html';
     await page.emulateMedia({media:'print'});assert.equal(await page.locator('.graph-section-tabs').isVisible(),false);await page.emulateMedia({media:'screen'});
     await nav('Anggaran');await nav('Grafik');
     assert.equal(await page.locator('[data-action=graph-tab][data-value=reports]').getAttribute('aria-pressed'),'true');
-    await bell.click();await back();assert.equal(await active(),'charts');
     assert.equal(await page.locator('[data-action=graph-tab][data-value=reports]').getAttribute('aria-pressed'),'true');
     await page.locator('[data-action=graph-tab][data-value=charts]').click();assert.equal(await page.locator('.graph-card').isVisible(),true);
 
@@ -95,20 +86,20 @@ const url='https://appassets.androidplatform.net/index.html';
       s.transactions=Array.from({length:101},(_,i)=>({...base,id:`many-${i}`,merchant:`Perlu ${i}`,reviewReason:'unusual'}));
       localStorage.setItem('saku-harian-v1',JSON.stringify(s));
     });
-    await page.reload();assert.equal(await bell.locator('.nav-count').textContent(),'99+');
+    await page.reload();assert.equal(await bell.count(),0);
     for(const width of [320,360,390,420,900]) {
       await page.setViewportSize({width,height:844});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`mobile overflow at ${width}`);
       assert.equal(await fab.isVisible(),true);assert.equal(await page.locator('.top-add').isVisible(),false);
-      const columns=await page.locator('.mobile-nav').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);assert.equal(columns,5);
+      const columns=await page.locator('.mobile-nav').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);assert.equal(columns,7);
     }
     await page.setViewportSize({width:1000,height:844});
-    assert.equal(await page.locator('.mobile-nav').isVisible(),false);
+    assert.equal(await page.locator('.mobile-nav .nav-settings').isVisible(),true);
     assert.equal(await page.locator('.side-nav .nav-item').count(),4);
     assert.equal(await page.locator('.top-add').isVisible(),true);
-    assert.equal(await page.locator('.settings-button span').isVisible(),true);
+    assert.equal(await page.locator('.topbar [data-action=settings]').count(),0);
     await page.locator('.top-add').click();assert.equal(await dialog.locator('form').getAttribute('data-form'),'category-picker');await back();
     assert.deepEqual(errors,[]);
-    console.log('PASS: four-tab navigation, one responsive add, category QRIS, review badge/back, graph/report print and persistence, CSV in settings, no swipe hint');
+    console.log('PASS: four-tab navigation, one responsive add, category QRIS, no review shortcut, graph/report print and persistence, CSV in settings, no swipe hint');
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

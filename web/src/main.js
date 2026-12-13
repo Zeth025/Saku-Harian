@@ -1,3 +1,4 @@
+import { playSound, soundEnabled, setSound } from './ui/sound.js';
 import { installRupiahKeypad } from './ui/rupiah-keypad.js';
 import { createPlanningDialogs } from './ui/planning-dialogs.js';
 import { rawRecoveryData, restoreConfirmedBackup, storageRecovery } from './lib/storage.js';
@@ -153,6 +154,7 @@ function setView(view, swipeOffset = 0) {
   render();
   if (from >= 0 && to >= 0 && from !== to && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const nextTab = root.querySelector('.mobile-nav .nav-item[aria-current=page]');
+    root.querySelectorAll(".nav-item[aria-current=page]").forEach(tab=>tab.classList.add("tab-icon-pop"));
     if (previousRect?.width && nextTab?.offsetWidth) {
       const delta = previousRect.left + swipeOffset - nextTab.getBoundingClientRect().left;
       nextTab.style.setProperty('--nav-highlight-from', `${delta}px`);
@@ -361,10 +363,11 @@ function installUpdate() {
   catch { window.sakuUpdateInstallResult({status:'error',message:'Pemasangan tidak dapat dimulai. Coba lagi.'}); }
 }
 function settingsDialog() {
-  const layouts = [['bold','Neo'],['compact','Ghibli'],['web3','Web 3']].map(([value,label]) => `<button class="appearance-choice layout-choice" type="button" data-action="appearance-layout" data-value="${value}" aria-label="${label}" aria-pressed="${appearance.layout===value}"><span class="layout-preview layout-preview-${value}" aria-hidden="true"><i></i><b></b><i></i></span><strong>${label}</strong></button>`).join('');
+  const layouts = [['bold','01 / INK'],['compact','02 / MOSS'],['web3','03 / PIXEL']].map(([value,label]) => `<button class="appearance-choice layout-choice" type="button" data-action="appearance-layout" data-value="${value}" aria-label="${label}" aria-pressed="${appearance.layout===value}"><span class="layout-preview layout-preview-${value}" aria-hidden="true"><i></i><b></b><i></i></span><strong>${label}</strong></button>`).join('');
   const modes = [['system','Sistem'],['light','Terang'],['dark','Gelap']].map(([value,label]) => `<button class="appearance-choice" type="button" data-action="appearance-mode" data-value="${value}" aria-pressed="${appearance.mode===value}">${label}</button>`).join('');
   const colors = Object.entries(PALETTES).map(([value,p]) => `<button class="palette-choice" type="button" data-action="appearance-palette" data-value="${value}" aria-pressed="${appearance.palette===value}"><span class="palette-swatch" style="background:${p.color}"></span><span>${p.label}</span><b class="palette-check" aria-hidden="true">✓</b></button>`).join('');
   const body = `<section class="settings-group" aria-labelledby="appearance-title"><div class="settings-heading"><span class="settings-icon">${icon('eye',19)}</span><div><h3 id="appearance-title">Tampilan</h3><p>Sesuaikan suasana aplikasi.</p></div></div><p class="settings-label">GAYA TAMPILAN</p><div class="layout-choices" role="group" aria-label="Gaya tampilan">${layouts}</div><p class="settings-label">TEMA</p><div class="appearance-choices" role="group" aria-label="Tema">${modes}</div><p class="settings-label">WARNA AKSEN</p><div class="palette-choices" role="group" aria-label="Warna aksen">${colors}</div></section>
+  <section class="settings-group"><div class="settings-heading"><div><h3>Efek suara</h3><p>Bunyi saat transaksi tersimpan dan ilustrasi diketuk.</p></div></div><button type="button" class="button white small" data-action="toggle-sound" aria-pressed="${soundEnabled()}">Efek suara: ${soundEnabled()?'Aktif':'Nonaktif'}</button></section>
   <section class="settings-group" aria-labelledby="updates-title"><div class="settings-heading"><span class="settings-icon">${icon('refresh',19)}</span><div><h3 id="updates-title">Pembaruan aplikasi</h3><p>Versi terpasang: <b>${esc(installedVersion())}</b></p></div></div><div id="update-status" class="update-status" role="status" aria-live="polite"></div><div class="settings-buttons"><button class="button white small" type="button" data-action="check-update">${icon('refresh',16)} Periksa pembaruan</button><button class="button yellow small" type="button" data-action="install-update" hidden>${icon('download',16)} Unduh &amp; pasang</button></div><p class="settings-footnote">Pemeriksaan memerlukan internet. Android meminta konfirmasi sebelum memasang; cadangkan data terlebih dahulu.</p></section>
   <section class="settings-group" aria-labelledby="privacy-title"><div class="settings-heading"><span class="settings-icon">${icon('shield',19)}</span><div><h3 id="privacy-title">Privasi &amp; data</h3><p>Datamu tetap di perangkat.</p></div></div><div class="settings-list"><p><b>Tersimpan secara lokal, belum terenkripsi.</b> Data tidak tersinkron otomatis ke web atau perangkat lain. Uninstall atau hapus data aplikasi dapat menghapus semuanya.</p><p><b>Pembaruan saja memakai internet.</b> Pemeriksaan menghubungi server pembaruan dan tidak mengirim transaksi, akun, atau cadangan. Server dapat melihat alamat IP koneksi.</p><p><b>Transaksi dicatat manual tanpa akun.</b> Data akun dan saldo awal dari versi sebelumnya tetap disimpan dalam cadangan, tetapi menunya disembunyikan. Aplikasi tidak meminta password, PIN, OTP, CVV, atau nomor rekening lengkap.</p><p><b>Cadangkan secara rutin.</b> Simpan JSON di tempat aman. Pulihkan di Saku Harian Android versi ini atau lebih baru; aplikasi web belum mendukung pemulihan JSON.</p></div><div class="settings-buttons data-buttons"><button class="button white small" type="button" data-action="import">${icon('upload',16)} Impor CSV</button><button class="button yellow small" type="button" data-action="backup">${icon('download',16)} Cadangkan JSON</button><button class="button white small" type="button" data-action="restore-json">${icon('upload',16)} Pulihkan JSON</button><button class="button white small" type="button" data-action="clear-all">${icon('trash',16)} Hapus semua data</button></div></section>`;
   openDialog('Setelan','BIKIN PAS UNTUKMU',body,`<button class="button white" type="button" data-action="close">Tutup</button>`);
@@ -384,7 +387,14 @@ document.addEventListener('click', async event=>{
       const raw=rawRecoveryData();if(raw===null)throw new Error('Data mentah tidak tersedia.');
       download('saku-harian-data-mentah.txt',raw,'text/plain;charset=utf-8');return;
     }
+    if(action==='toggle-sound') {
+      setSound(!soundEnabled());
+      button.setAttribute('aria-pressed',String(soundEnabled()));
+      button.textContent=`Efek suara: ${soundEnabled()?'Aktif':'Nonaktif'}`;
+      return;
+    }
     if(action==='play-mascot') {
+      playSound(id);
       const art=button.closest('.theme-scene')?.querySelector('.theme-scene-art');
       if (!art || reduceMotion() || !art.animate) return;
       art.getAnimations?.().forEach(animation=>animation.cancel());
@@ -569,7 +579,7 @@ document.addEventListener('submit',async event=>{
         message=result.kind==='merged'?'Digabung dengan catatan yang cocok.':'Transaksi berhasil dicatat.';
       }
       if(!persist(staged))throw new Error('Transaksi belum dapat disimpan. Periksa ruang penyimpanan, lalu coba lagi.');
-      staged.storageError=false;state=staged;closeDialog();render();toast(message);
+      staged.storageError=false;state=staged;closeDialog();render();toast(message);playSound('saved');
     }
     else if(kind==='category-create'){
       if(!transactionDraft)throw new Error('Formulir transaksi tidak ditemukan.');

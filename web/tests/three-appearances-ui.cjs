@@ -40,9 +40,9 @@ const url='https://appassets.androidplatform.net/index.html';
     const back=()=>page.evaluate(()=>window.handleAndroidBack());
     const labels=[['Ringkasan','dashboard'],['Transaksi','transactions'],['Anggaran','budgets'],['Grafik','charts']];
     const seen={};
-    for(const [layout,label] of [['bold','Neo'],['compact','Ghibli'],['web3','Web 3']]){
+    for(const [layout,label] of [['bold','01 / INK'],['compact','02 / MOSS'],['web3','03 / PIXEL']]){
       await page.getByRole('button',{name:'Setelan',exact:true}).click();
-      assert.deepEqual(await dialog.locator('[data-action=appearance-layout]').allTextContents(),['Neo','Ghibli','Web 3']);
+      assert.deepEqual(await dialog.locator('[data-action=appearance-layout]').allTextContents(),['01 / INK','02 / MOSS','03 / PIXEL']);
       assert.equal(await dialog.getByRole('button',{name:'Bold',exact:true}).count(),0);
       assert.equal(await dialog.getByRole('button',{name:'Ringkas',exact:true}).count(),0);
       await dialog.getByRole('button',{name:'Kuning',exact:true}).click();
@@ -55,7 +55,7 @@ const url='https://appassets.androidplatform.net/index.html';
       await dialog.getByRole('button',{name:'Tutup',exact:true}).last().click();
       assert.deepEqual(await state(),before);
       await navButton('Ringkasan').click();
-      assert.deepEqual(await nav.locator('button').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')||e.textContent.trim())),['Ringkasan','Transaksi','Tambah transaksi','Anggaran','Grafik']);
+      assert.deepEqual(await nav.locator('button').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')||e.textContent.trim())),['Ringkasan','Transaksi','Tambah transaksi','Anggaran','Grafik','Setelan']);
       seen[layout]=await nav.evaluate(el=>{const s=getComputedStyle(el),f=getComputedStyle(el.querySelector('.mobile-fab'));return {radius:s.borderRadius,border:s.borderTopWidth,fab:f.backgroundColor}});
       assert.equal(await navButton('Ringkasan').getAttribute('aria-current'),'page');
       if(layout!=='bold'){
@@ -113,14 +113,14 @@ const url='https://appassets.androidplatform.net/index.html';
         await dialog.getByRole('button',{name:'Tutup',exact:true}).last().click();
       }
       await page.setViewportSize({width:1024,height:768});
-      assert.equal(await nav.isVisible(),false);assert.equal(await page.locator('.side-nav .nav-item').count(),4);
+      assert.equal(await nav.locator('.nav-settings').isVisible(),true);assert.equal(await page.locator('.side-nav .nav-item').count(),4);
       assert.equal(await page.locator('.top-add').isVisible(),true);
       await page.setViewportSize({width:390,height:844});
       await page.reload();assert.equal(await html.getAttribute('data-layout'),layout);assert.deepEqual(await state(),before);
     }
     assert.equal(new Set(Object.values(seen).map(x=>JSON.stringify(x))).size,3,`navigation styles must be distinct: ${JSON.stringify(seen)}`);
     assert.notEqual(seen.bold.fab,seen.compact.fab);assert.notEqual(seen.compact.fab,seen.web3.fab);assert.notEqual(seen.bold.fab,seen.web3.fab);
-    await page.getByRole('button',{name:'Setelan',exact:true}).click();await dialog.getByRole('button',{name:'Ghibli',exact:true}).click();
+    await page.getByRole('button',{name:'Setelan',exact:true}).click();await dialog.getByRole('button',{name:'02 / MOSS',exact:true}).click();
     const fabColor=async()=>{await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));return fab.evaluate(el=>getComputedStyle(el).backgroundColor)};
     const sun=await fabColor();
     await dialog.getByRole('button',{name:'Biru',exact:true}).click();const sky=await fabColor();

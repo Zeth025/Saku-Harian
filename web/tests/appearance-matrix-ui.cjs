@@ -56,7 +56,7 @@ const url='https://appassets.androidplatform.net/index.html';
       },scope);
       assert.deepEqual(failures,[],`${label} low-contrast rendered text: ${JSON.stringify(failures.slice(0,12))}`);
     }
-    for(const [layout,layoutLabel] of [['bold','Neo'],['compact','Ghibli'],['web3','Web 3']]){
+    for(const [layout,layoutLabel] of [['bold','01 / INK'],['compact','02 / MOSS'],['web3','03 / PIXEL']]){
       for(const [mode,modeLabel] of [['system','Sistem'],['light','Terang'],['dark','Gelap']]){
         for(const [palette,paletteLabel] of [['sun','Kuning'],['sky','Biru'],['mint','Mint']]){
           await page.getByRole('button',{name:'Setelan',exact:true}).click();
@@ -74,14 +74,12 @@ const url='https://appassets.androidplatform.net/index.html';
             await dialog.getByRole('button',{name:'Tutup',exact:true}).last().click();
             for(const [name,selector] of [['Ringkasan',layout!=='bold'?'.compact-summary-header':'.hero'],['Transaksi','.full-list'],['Anggaran','.general-budget'],['Grafik','.graph-card']]){
               await nav(name);assert.equal(await page.locator(selector).count(),1,`${layout}/${theme}/${name}`);
-              assert.equal(await page.locator('.mobile-fab').isVisible(),true);assert.equal(await page.locator('.review-bell').isVisible(),true);
+              assert.equal(await page.locator('.mobile-fab').isVisible(),true);assert.equal(await page.locator('.review-bell').count(),0);
               await contrast('page',`${layout}/${mode}/${theme}/${palette}/${name}`);
             }
             await page.locator('[data-action=graph-tab][data-value=reports]').click();
             await contrast('page',`${layout}/${mode}/${theme}/${palette}/Laporan`);
             await page.locator('[data-action=graph-tab][data-value=charts]').click();
-            await page.locator('.review-bell').click();assert.match(await page.locator('.content h1').textContent(),/Perlu ditinjau/);
-            await contrast('page',`${layout}/${mode}/${theme}/${palette}/Tinjau`);await back();
             assert.equal(await page.locator('.mobile-nav .nav-item.active').getAttribute('data-view'),'charts');
             await page.locator('.mobile-fab').click();assert.equal(await dialog.locator('form').getAttribute('data-form'),'category-picker');
             await page.locator('.mobile-fab').waitFor({state:'hidden'});

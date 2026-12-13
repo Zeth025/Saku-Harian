@@ -1062,3 +1062,36 @@ dialog.category-screen .category-create-tile .category-choice-icon{background:#E
 .scene-touch:focus-visible{outline:3px solid #fff;box-shadow:0 0 0 5px #293620}
 .forest-touch{inset:8% 3% 12% 57%}
 .piggy-touch{top:12px;right:14px;width:calc(min(36%,155px) + 8px);height:calc(100% - 25px)}
+
+/* Bottom gear is independent of the four page tabs and the centered add button. */
+.nav-settings{display:grid;place-items:center;min-width:30px;min-height:44px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--ink);cursor:pointer}
+.nav-settings:hover,.nav-settings:focus-visible{background:rgba(128,128,128,.18)}
+@media(max-width:900px){
+  :root[data-layout] .mobile-nav{grid-template-columns:28px repeat(2,minmax(0,1fr)) 44px repeat(2,minmax(0,1fr)) 28px;align-items:center;gap:0}
+  .mobile-nav::before{content:'';grid-column:1;grid-row:1;pointer-events:none}
+  .mobile-nav .nav-settings{grid-column:7;grid-row:1;min-width:0}
+  :root[data-layout] .mobile-nav .nav-item{min-width:0;padding-inline:0}
+  :root[data-layout] .mobile-nav .nav-item span{font-size:clamp(8px,2.45vw,11px);letter-spacing:-.015em}
+}
+@media(min-width:901px){
+  :root[data-layout] .mobile-nav{display:block;position:fixed;inset:auto 22px 18px auto;z-index:10;padding:4px;border:1px solid var(--ink);border-radius:14px;background:var(--paper)}
+  :root[data-layout] .mobile-nav :is(.nav-item,.mobile-fab){display:none}
+  .mobile-nav .nav-settings{width:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .nav-item.tab-icon-pop svg{animation:tab-fill-pop .27s cubic-bezier(.2,.7,.35,1.25) both}
+  @keyframes tab-fill-pop{0%{transform:scale(.83) translateY(2px);opacity:.5}58%{transform:scale(1.12) translateY(-2px)}100%{transform:scale(1);opacity:1}}
+}
+:root[data-layout=bold] .categories-section .folder-body{border-radius:16px}
+:root[data-layout=compact] .compact-category-card{border-color:var(--hifi-edge);border-radius:18px}
+:root[data-layout=web3] .compact-category-card{border-radius:12px}
+.category-grid .folder-card:focus-visible,.compact-category-card:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+@media(max-width:900px){
+  :root[data-layout] .mobile-nav{grid-template-columns:44px repeat(2,minmax(0,1fr)) 44px repeat(2,minmax(0,1fr)) 44px}
+}
+@media(max-width:360px){
+  :root[data-layout] .mobile-nav{left:0;right:0;padding-inline:3px}
+}
+@media(max-width:315px){
+  :root[data-layout] .mobile-nav{grid-template-columns:24px repeat(2,minmax(0,1fr)) 44px repeat(2,minmax(0,1fr)) 44px}
+}
