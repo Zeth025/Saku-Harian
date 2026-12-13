@@ -59,11 +59,11 @@ const url='https://appassets.androidplatform.net/index.html';
       seen[layout]=await nav.evaluate(el=>{const s=getComputedStyle(el),f=getComputedStyle(el.querySelector('.mobile-fab'));return {radius:s.borderRadius,border:s.borderTopWidth,fab:f.backgroundColor}});
       assert.equal(await navButton('Ringkasan').getAttribute('aria-current'),'page');
       if(layout!=='bold'){
-        assert.equal(await page.locator(`.${layout==='compact'?'ghibli':'web3'}-scene`).count(),1);
-        const image=page.locator('.theme-scene-art');
-        await image.evaluate(el=>el.decode());
-        assert.equal(await image.evaluate(el=>el.complete&&el.naturalWidth>0&&el.currentSrc.startsWith('blob:')),true,'art is bundled and decodable offline');
-        const mascot=page.locator('[data-action=play-mascot]');
+        assert.equal(await page.locator(`.${layout==='compact'?'moss':'web3'}-scene`).count(),1);
+        const image=page.locator(layout==='compact'?'.moss-bear':'.theme-scene-art');
+        if(layout==='compact') assert.equal(await image.count(),1);
+        else {await image.evaluate(el=>el.decode()); assert.equal(await image.evaluate(el=>el.complete&&el.naturalWidth>0&&el.currentSrc.startsWith('blob:')),true);}
+        const mascot=page.locator('.theme-scene [data-action=play-mascot]');
         await mascot.tap();
         assert.equal(await image.evaluate(el=>el.getAnimations().length),0,'reduced motion');
         await page.emulateMedia({reducedMotion:'no-preference'});
@@ -125,8 +125,8 @@ const url='https://appassets.androidplatform.net/index.html';
     const sun=await fabColor();
     await dialog.getByRole('button',{name:'Biru',exact:true}).click();const sky=await fabColor();
     await dialog.getByRole('button',{name:'Mint',exact:true}).click();const mint=await fabColor();
-    assert.equal(new Set([sun,sky,mint]).size,3,`Ghibli nav reflects the accent choice: ${[sun,sky,mint].join(', ')}`);
+    assert.equal(new Set([sun,sky,mint]).size,3,`MOSS nav reflects the accent choice: ${[sun,sky,mint].join(', ')}`);
     assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
-    console.log('PASS: Neo/Ghibli/Web 3 styles, offline illustrations, distinct responsive accessible navigation, preserved data and monthly accounting');
+    console.log('PASS: INK/MOSS/PIXEL styles, offline illustrations, distinct responsive accessible navigation, preserved data and monthly accounting');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -16,12 +16,14 @@ function decode(raw) {
     typeof data.budgets !== "object" ||
     Array.isArray(data.budgets) ||
     (data.bills !== undefined && !Array.isArray(data.bills)) ||
+    (data.favorites !== undefined && !Array.isArray(data.favorites)) ||
     [
       data.accounts,
       data.transactions,
       data.rules,
       data.goals,
       data.bills || [],
+      data.favorites || [],
     ].some((rows) =>
       rows.some((row) => !row || typeof row !== "object" || Array.isArray(row)),
     )

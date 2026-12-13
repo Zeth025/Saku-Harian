@@ -35,3 +35,11 @@ test('menolak data rusak atau transfer/penyesuaian tanpa akun lama sebelum mengg
   x=clone(original);x.budgets.food=-1;assert.throws(()=>validateBackup(x),/Anggaran/);
   assert.equal(original.accounts[0].openingBalance,100000);
 });
+
+test('cadangan versi 1 menerima favorit opsional dan menolak id duplikat',()=>{
+  const state=emptyState();
+  assert.equal(validateBackup(state),state);
+  const favorite={id:'kopi',name:'Kopi',amount:18000,type:'expense',categoryId:'drinks'};
+  assert.equal(validateBackup({...state,favorites:[favorite]}).favorites[0].amount,18000);
+  assert.throws(()=>validateBackup({...state,favorites:[favorite,favorite]}),/Favorit/);
+});

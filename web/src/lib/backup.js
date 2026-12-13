@@ -72,6 +72,15 @@ export function validateBackup(x) {
     transactions.add(t.id);
   }
   for (const [id, value] of Object.entries(x.budgets)) if (!validCategory(id) || !validAmount(value)) bad('Anggaran');
+  if (x.favorites !== undefined) {
+    if (!Array.isArray(x.favorites) || x.favorites.length > 100) bad('Favorit');
+    const ids = new Set();
+    for (const f of x.favorites) {
+      if (!f || !validId(f.id) || ids.has(f.id) || !validText(f.name,80) || !f.name.trim() ||
+          !validAmount(f.amount) || !f.amount || !['expense','income'].includes(f.type) || !validCategory(f.categoryId)) bad('Favorit');
+      ids.add(f.id);
+    }
+  }
   if (x.bills !== undefined) {
     if (!Array.isArray(x.bills) || x.bills.length > 200) bad('Tagihan');
     const ids = new Set();

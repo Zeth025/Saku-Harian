@@ -17,7 +17,7 @@ const path=require('node:path');
       const gearBox=await gear.boundingBox(), chartBox=await nav.locator('[data-view=charts]').boundingBox();assert.ok(gearBox.x>=chartBox.x+chartBox.width-1);
       if(label!=='01 / INK') {
         const before=await page.evaluate(()=>window.notes);
-        await page.locator('[data-action=play-mascot]').tap();
+        await page.locator('.theme-scene [data-action=play-mascot]').tap();
         await page.waitForFunction(before=>window.notes===before+2,before);
       }
     }

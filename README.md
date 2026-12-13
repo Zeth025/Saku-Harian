@@ -2,23 +2,28 @@
 
 Saku Harian adalah aplikasi Android berbahasa Indonesia untuk mencatat pemasukan dan pengeluaran, mengatur jatah belanja harian, dan merencanakan tagihan serta tabungan. Catatan disimpan di perangkat, tanpa akun dan tanpa koneksi ke bank atau e-wallet. Pencatatan tetap bisa dipakai tanpa internet.
 
-**Versi 1.2.0** · Android 8.0 atau lebih baru · [Unduh APK resmi](https://github.com/Zeth025/Saku-Harian/releases/latest)
+**Versi 1.3.0** · Android 8.0 atau lebih baru · [Unduh APK resmi](https://github.com/Zeth025/Saku-Harian/releases/latest)
 
-<img src="docs/images/saku-harian-ringkasan.png" alt="Tampilan Ringkasan aplikasi Saku Harian" width="340">
+<img src="docs/images/saku-harian-ink.png" alt="Ringkasan INK dengan Sisa jatah hari ini" width="270"> <img src="docs/images/saku-harian-moss.png" alt="Ringkasan MOSS dengan maskot beruang madu" width="270"> <img src="docs/images/saku-harian-pixel.png" alt="Transaksi PIXEL dengan ilustrasi robot struk" width="270">
 
-<img src="docs/images/saku-harian-ghibli.png" alt="Tampilan Ghibli dengan ilustrasi hutan dan Totoro" width="340">
+## Yang baru di 1.3.0
+
+- **Ilustrasi interaktif di semua menu:** cap stempel di INK, beruang madu dan adegan hutan di MOSS, serta objek koleksi digital di PIXEL. Ketuk untuk animasi dan bunyi singkat. Suara bisa dimatikan dan gerakan mengikuti preferensi perangkat.
+- **Ringkasan lebih ringkas:** sisa jatah hari ini di atas, saldo langsung terlihat, dan pemilih grafik dikumpulkan dalam satu panel.
+- **Transaksi favorit:** simpan nama, nominal, dan kategori, lalu catat dengan sekali ketuk. Tersedia Urungkan; daftar favorit ikut dalam cadangan JSON.
+- **Logo pembuka** saat aplikasi dibuka, tanpa menahan pemuatan catatan.
 
 ## Yang baru di 1.2.0
 
 - Tiga tampilan: **01 / INK**, **02 / MOSS**, dan **03 / PIXEL**. Ringkasan menampilkan Makanan dan Minuman sebagai kartu terpisah.
 - Setelan pindah ke ujung kanan navbar bawah. Ikon tab aktif berubah dari outline ke solid dengan animasi singkat. Lonceng dan pintasan tinjauan dihapus tanpa menghapus catatan lama.
-- Efek suara saat transaksi tersimpan serta saat Totoro atau celengan diketuk. Suara bisa dimatikan di Setelan.
+- Efek suara saat transaksi tersimpan serta saat maskot MOSS atau celengan diketuk. Suara bisa dimatikan di Setelan.
 
 ## Perubahan di 1.1.0
 
 - **Instalasi baru dimulai tanpa data contoh.** Pembaruan tidak menghapus catatan yang sudah ada.
 - **Kategori transaksi dipilih manual.** Baris CSV tanpa kategori masuk ke **Belum dikategorikan**. Insight pengeluaran tetap tersedia.
-- **Ghibli menggantikan Hifi.** Ketuk ilustrasi Totoro di Ghibli atau celengan di Web 3 untuk menjalankan animasi singkat. Animasi mengikuti preferensi Kurangi Gerakan.
+- **Tema hutan menggantikan Hifi.** Ketuk ilustrasi maskot MOSS di Ghibli atau celengan di Web 3 untuk menjalankan animasi singkat. Animasi mengikuti preferensi Kurangi Gerakan.
 - **Petunjuk geser dihapus.** Geser antarhalaman tetap tersedia dari tombol tab di navigasi bawah.
 
 ## Perlindungan data dan QRIS

@@ -1,0 +1,6 @@
+<resources>
+    <style name="AppTheme" parent="SakuBaseTheme">
+        <item name="android:windowSplashScreenBackground">#FFD21E</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher</item>
+    </style>
+</resources>

@@ -1,3 +1,5 @@
+import { menuArtwork } from './ui/menu-art.js';
+import { playLaunchIntro } from './ui/launch-intro.js';
 import { playSound, soundEnabled, setSound } from './ui/sound.js';
 import { installRupiahKeypad } from './ui/rupiah-keypad.js';
 import { createPlanningDialogs } from './ui/planning-dialogs.js';
@@ -91,12 +93,20 @@ document.body.append(undoBanner);
 function clearDeletionUndo(){clearTimeout(undoTimer);deletionUndo=null;undoBanner.hidden=true;}
 function showDeletionUndo(snapshot){
   clearDeletionUndo();deletionUndo={...snapshot,expires:Date.now()+9000};
-  undoBanner.hidden=false;undoBanner.querySelector('span').textContent='Transaksi dihapus.';
+  undoBanner.hidden=false;undoBanner.querySelector('span').textContent=snapshot.added?'Favorit dicatat.':'Transaksi dihapus.';
   undoTimer=setTimeout(clearDeletionUndo,9000);
 }
 function undoDeletion(){
   if(!deletionUndo||Date.now()>=deletionUndo.expires){clearDeletionUndo();return;}
-  const {transaction,related}=deletionUndo;
+  const {transaction,related,added}=deletionUndo;
+  if(added){
+    const current=state.transactions.find(t=>t.id===transaction.id);
+    if(!current || JSON.stringify(current)!==JSON.stringify(transaction)){clearDeletionUndo();toast('Catatan sudah berubah. Hapus dari detail transaksi jika diperlukan.');return;}
+    const staged={...state,transactions:state.transactions.filter(t=>t.id!==transaction.id).map(t=>t.relatedId===transaction.id?{...t,relatedId:'',reviewReason:fallbackReviewReason(t)}:t)};
+    if(!persist(staged))throw new Error('Gagal mengurungkan pencatatan. Coba lagi.');
+    state=staged;clearDeletionUndo();render();toast('Pencatatan diurungkan.');return;
+  }
+
   if(state.transactions.some(t=>t.id===transaction.id)){clearDeletionUndo();return;}
   const tx={...transaction};
   if(tx.relatedId&&!state.transactions.some(t=>t.id===tx.relatedId)){tx.relatedId='';tx.reviewReason=fallbackReviewReason(tx);}
@@ -233,6 +243,24 @@ function applyPickerSelection(id,type=transactionDraft?.type) {
   transactionDraft.type=type;transactionDraft.categoryId=id;
   pickerReturnDraft=null;pickerOrigin=null;restoreTransactionDraft();
 }
+function favoriteActions(){
+  const rows=(state.favorites||[]).map(f=>`<div class="favorite-row"><button class="button cream" type="button" data-action="use-favorite" data-id="${esc(f.id)}">${esc(f.name)} · ${money(f.amount)}</button><button class="button white" type="button" data-action="edit-favorite" data-id="${esc(f.id)}" aria-label="Ubah ${esc(f.name)}">Ubah</button></div>`).join('');
+  return `<section class="favorite-list" aria-label="Transaksi favorit">${rows}<button class="button white" type="button" data-action="edit-favorite">+ Favorit baru</button></section>`;
+}
+function favoriteEditor(id){
+  const favorite=(state.favorites||[]).find(f=>f.id===id);
+  const options=['expense','income'].map(type=>`<optgroup label="${type==='expense'?'Pengeluaran':'Pemasukan'}">${transactionCategories(state,type).map(c=>`<option value="${type}:${esc(c.id)}" ${favorite?.type===type&&favorite.categoryId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</optgroup>`).join('');
+  openDialog(favorite?'Ubah favorit':'Favorit baru','TRANSAKSI FAVORIT',`<input type="hidden" name="id" value="${esc(favorite?.id||'')}">${field('NAMA',`<input name="name" required maxlength="80" value="${esc(favorite?.name||'')}">`)}${field('NOMINAL (RP)',`<input name="amount" inputmode="numeric" required value="${favorite?.amount||''}">`)}${field('KATEGORI',`<select name="categoryId" required>${options}</select>`)}`,`${favorite?`<button type="button" class="button white danger" data-action="delete-favorite" data-id="${esc(id)}">Hapus favorit</button>`:''}<button type="button" class="button white" data-action="favorite-back">Kembali</button>${actionButton('Simpan favorit')}`,'favorite');
+}
+function postFavorite(id){
+  const f=(state.favorites||[]).find(item=>item.id===id);if(!f)return;
+  if(!transactionCategories(state,f.type).some(c=>c.id===f.categoryId))throw new Error('Kategori favorit tidak tersedia. Ubah favorit dulu.');
+  const staged=JSON.parse(JSON.stringify(state));
+  const result=addTransaction(staged,{type:f.type,merchant:f.name,categoryId:f.categoryId,amount:f.amount,date:new Date().toISOString(),source:'manual',status:'confirmed'});
+  if(result.kind!=='added')throw new Error('Ada catatan yang cocok. Catat manual untuk memeriksa detailnya.');
+  if(!persist(staged))throw new Error('Favorit belum bisa dicatat.');
+  state=staged;closeDialog();render();showDeletionUndo({transaction:{...result.transaction},added:true});playSound('saved');
+}
 function categoryPicker() {
   if(!transactionDraft){closeDialog();return;}
   const type=transactionDraft.type==='income'?'income':'expense', selected=transactionDraft.categoryId;
@@ -241,7 +269,7 @@ function categoryPicker() {
   const item=c=>`<button class="category-choice" type="button" data-action="pick-category" data-id="${esc(c.id)}" aria-pressed="${selected===c.id}"><span class="category-choice-icon" ${c.custom?`style="background:${categoryHex(c)};color:#11141B"`:''}>${categoryIcon(c.icon,27)}</span><span>${esc(c.id==='transfer-out'?c.short:c.name)}</span></button>`;
   const options=transactionCategories(state,type).map(item).join('');
   dialog.classList.add('category-screen');dialog.setAttribute('aria-label','Pilih objek transaksi');
-  dialog.innerHTML=`<form data-form="category-picker" novalidate><header class="picker-screen-head"><div class="picker-title-row"><button type="button" class="picker-back" data-action="category-back">${pickerMode==='form'?'Kembali':'Batalkan'}</button><h2>Tambahkan</h2></div><div class="picker-types" role="group" aria-label="Jenis transaksi"><button type="button" data-action="picker-type" data-value="expense" aria-pressed="${type==='expense'}">Pengeluaran</button><button type="button" data-action="picker-type" data-value="income" aria-pressed="${type==='income'}" ${lockedExpense?'disabled title="QRIS pending tetap pengeluaran"':''}>Pemasukan</button></div></header><div class="picker-screen-content"><div class="form-error" role="alert"></div><div class="category-choice-grid" aria-label="Objek ${type==='income'?'pemasukan':'pengeluaran'}" data-no-swipe>${options}<button class="category-choice category-create-tile" type="button" data-action="create-category" aria-label="Pengaturan: tambah objek"><span class="category-choice-icon">${icon('plus',28)}</span><span>Pengaturan</span></button></div></div></form>`;
+  dialog.innerHTML=`<form data-form="category-picker" novalidate><header class="picker-screen-head"><div class="picker-title-row"><button type="button" class="picker-back" data-action="category-back">${pickerMode==='form'?'Kembali':'Batalkan'}</button><h2>Tambahkan</h2></div><div class="picker-types" role="group" aria-label="Jenis transaksi"><button type="button" data-action="picker-type" data-value="expense" aria-pressed="${type==='expense'}">Pengeluaran</button><button type="button" data-action="picker-type" data-value="income" aria-pressed="${type==='income'}" ${lockedExpense?'disabled title="QRIS pending tetap pengeluaran"':''}>Pemasukan</button></div></header><div class="picker-screen-content"><div class="form-error" role="alert"></div>${pickerMode==='start'?favoriteActions():''}<div class="category-choice-grid" aria-label="Objek ${type==='income'?'pemasukan':'pengeluaran'}" data-no-swipe>${options}<button class="category-choice category-create-tile" type="button" data-action="create-category" aria-label="Pengaturan: tambah objek"><span class="category-choice-icon">${icon('plus',28)}</span><span>Pengaturan</span></button></div></div></form>`;
   if(!dialog.open)dialog.showModal();syncDialogState();dialog.scrollTop=0;
 }
 function choosePickerType(type) {
@@ -366,7 +394,7 @@ function settingsDialog() {
   const layouts = [['bold','01 / INK'],['compact','02 / MOSS'],['web3','03 / PIXEL']].map(([value,label]) => `<button class="appearance-choice layout-choice" type="button" data-action="appearance-layout" data-value="${value}" aria-label="${label}" aria-pressed="${appearance.layout===value}"><span class="layout-preview layout-preview-${value}" aria-hidden="true"><i></i><b></b><i></i></span><strong>${label}</strong></button>`).join('');
   const modes = [['system','Sistem'],['light','Terang'],['dark','Gelap']].map(([value,label]) => `<button class="appearance-choice" type="button" data-action="appearance-mode" data-value="${value}" aria-pressed="${appearance.mode===value}">${label}</button>`).join('');
   const colors = Object.entries(PALETTES).map(([value,p]) => `<button class="palette-choice" type="button" data-action="appearance-palette" data-value="${value}" aria-pressed="${appearance.palette===value}"><span class="palette-swatch" style="background:${p.color}"></span><span>${p.label}</span><b class="palette-check" aria-hidden="true">✓</b></button>`).join('');
-  const body = `<section class="settings-group" aria-labelledby="appearance-title"><div class="settings-heading"><span class="settings-icon">${icon('eye',19)}</span><div><h3 id="appearance-title">Tampilan</h3><p>Sesuaikan suasana aplikasi.</p></div></div><p class="settings-label">GAYA TAMPILAN</p><div class="layout-choices" role="group" aria-label="Gaya tampilan">${layouts}</div><p class="settings-label">TEMA</p><div class="appearance-choices" role="group" aria-label="Tema">${modes}</div><p class="settings-label">WARNA AKSEN</p><div class="palette-choices" role="group" aria-label="Warna aksen">${colors}</div></section>
+  const body = `<section class="settings-group" aria-labelledby="appearance-title"><div class="settings-heading"><span class="settings-icon">${icon('eye',19)}</span><div><h3 id="appearance-title">Tampilan</h3><p>Sesuaikan suasana aplikasi.</p></div><span class="settings-art">${menuArtwork('settings')}</span></div><p class="settings-label">GAYA TAMPILAN</p><div class="layout-choices" role="group" aria-label="Gaya tampilan">${layouts}</div><p class="settings-label">TEMA</p><div class="appearance-choices" role="group" aria-label="Tema">${modes}</div><p class="settings-label">WARNA AKSEN</p><div class="palette-choices" role="group" aria-label="Warna aksen">${colors}</div></section>
   <section class="settings-group"><div class="settings-heading"><div><h3>Efek suara</h3><p>Bunyi saat transaksi tersimpan dan ilustrasi diketuk.</p></div></div><button type="button" class="button white small" data-action="toggle-sound" aria-pressed="${soundEnabled()}">Efek suara: ${soundEnabled()?'Aktif':'Nonaktif'}</button></section>
   <section class="settings-group" aria-labelledby="updates-title"><div class="settings-heading"><span class="settings-icon">${icon('refresh',19)}</span><div><h3 id="updates-title">Pembaruan aplikasi</h3><p>Versi terpasang: <b>${esc(installedVersion())}</b></p></div></div><div id="update-status" class="update-status" role="status" aria-live="polite"></div><div class="settings-buttons"><button class="button white small" type="button" data-action="check-update">${icon('refresh',16)} Periksa pembaruan</button><button class="button yellow small" type="button" data-action="install-update" hidden>${icon('download',16)} Unduh &amp; pasang</button></div><p class="settings-footnote">Pemeriksaan memerlukan internet. Android meminta konfirmasi sebelum memasang; cadangkan data terlebih dahulu.</p></section>
   <section class="settings-group" aria-labelledby="privacy-title"><div class="settings-heading"><span class="settings-icon">${icon('shield',19)}</span><div><h3 id="privacy-title">Privasi &amp; data</h3><p>Datamu tetap di perangkat.</p></div></div><div class="settings-list"><p><b>Tersimpan secara lokal, belum terenkripsi.</b> Data tidak tersinkron otomatis ke web atau perangkat lain. Uninstall atau hapus data aplikasi dapat menghapus semuanya.</p><p><b>Pembaruan saja memakai internet.</b> Pemeriksaan menghubungi server pembaruan dan tidak mengirim transaksi, akun, atau cadangan. Server dapat melihat alamat IP koneksi.</p><p><b>Transaksi dicatat manual tanpa akun.</b> Data akun dan saldo awal dari versi sebelumnya tetap disimpan dalam cadangan, tetapi menunya disembunyikan. Aplikasi tidak meminta password, PIN, OTP, CVV, atau nomor rekening lengkap.</p><p><b>Cadangkan secara rutin.</b> Simpan JSON di tempat aman. Pulihkan di Saku Harian Android versi ini atau lebih baru; aplikasi web belum mendukung pemulihan JSON.</p></div><div class="settings-buttons data-buttons"><button class="button white small" type="button" data-action="import">${icon('upload',16)} Impor CSV</button><button class="button yellow small" type="button" data-action="backup">${icon('download',16)} Cadangkan JSON</button><button class="button white small" type="button" data-action="restore-json">${icon('upload',16)} Pulihkan JSON</button><button class="button white small" type="button" data-action="clear-all">${icon('trash',16)} Hapus semua data</button></div></section>`;
@@ -395,13 +423,14 @@ document.addEventListener('click', async event=>{
     }
     if(action==='play-mascot') {
       playSound(id);
-      const art=button.closest('.theme-scene')?.querySelector('.theme-scene-art');
+      const menuObject=button.querySelector('.menu-art-object');
+      const art=menuObject || button.closest('.theme-scene')?.querySelector(id==='forest'?'.moss-bear':'.theme-scene-art');
       if (!art || reduceMotion() || !art.animate) return;
       art.getAnimations?.().forEach(animation=>animation.cancel());
-      const frames=id==='piggy'
+      const frames=id==='stamp' ? ['translateY(0) scale(1)','translateY(4px) scale(1.06,.94)','translateY(-3px) scale(.98,1.02)','translateY(0) scale(1)'] : menuObject ? ['translateY(0) rotate(0)','translateY(-7px) rotate(-5deg)','translateY(-2px) rotate(4deg)','translateY(0) rotate(0)'] : id==='piggy'
         ? ['rotate(4deg)','translateY(-10px) rotate(-9deg)','translateY(-4px) rotate(12deg)','rotate(4deg)']
         : ['scale(1)','scale(1.045) translate(-4px,-5px)','scale(1.018) translate(1px,-1px)','scale(1)'];
-      art.animate(frames.map(transform=>({transform})),{duration:520,easing:'ease-in-out'});
+      art.animate(frames.map(transform=>({transform})),{duration:280,easing:'ease-in-out'});
       return;
     }
     if(action==='close') closeDialog();
@@ -438,6 +467,14 @@ document.addEventListener('click', async event=>{
     else if(action==='graph-month'){if(parseMonth(button.dataset.month)){ui.chartMonth=button.dataset.month;render();}}
     else if(action==='graph-shift'){const step=Number(button.dataset.step);if(step===-1||step===1){ui.chartMonth=shiftMonth(ui.chartMonth,step);render();}}
     else if(action==='filter-category'){ui.transactionInsight=null;ui.view='transactions';ui.categoryFilter=button.dataset.category;ui.search='';ui.typeFilter='all';ui.transactionMonth=parseMonth(button.dataset.month)?button.dataset.month:'';render();window.scrollTo({top:0,behavior:'auto'});}
+    else if(action==='edit-favorite') favoriteEditor(id);
+    else if(action==='favorite-back') beginTransaction();
+    else if(action==='use-favorite') postFavorite(id);
+    else if(action==='delete-favorite'){
+      const staged={...state,favorites:(state.favorites||[]).filter(f=>f.id!==id)};
+      if(!persist(staged))throw new Error('Favorit belum bisa dihapus.');
+      state=staged;beginTransaction();
+    }
     else if(action==='undo-delete') undoDeletion();
     else if(action==='open-insight') {
       const insight=spendingIncrease(state,button.dataset.month);if(!insight)return;
@@ -581,6 +618,17 @@ document.addEventListener('submit',async event=>{
       if(!persist(staged))throw new Error('Transaksi belum dapat disimpan. Periksa ruang penyimpanan, lalu coba lagi.');
       staged.storageError=false;state=staged;closeDialog();render();toast(message);playSound('saved');
     }
+    else if(kind==='favorite'){
+      const id=value('id'),name=value('name').trim(),amount=parseRupiah(value('amount'));
+      const [type,categoryId]=value('categoryId').split(':');
+      const list=state.favorites||[];
+      if(!name || name.length>80 || !Number.isSafeInteger(amount) || amount<1 || amount>9_000_000_000_000 || !transactionCategories(state,type).some(c=>c.id===categoryId))throw new Error('Isi nama, nominal, dan kategori yang valid.');
+      if(!id && list.length>=100)throw new Error('Maksimal 100 favorit.');
+      const favorite={id:id||uid(),name,amount,type,categoryId};
+      const staged={...state,favorites:id?list.map(f=>f.id===id?favorite:f):[...list,favorite]};
+      if(!persist(staged))throw new Error('Favorit belum bisa disimpan.');
+      state=staged;beginTransaction();
+    }
     else if(kind==='category-create'){
       if(!transactionDraft)throw new Error('Formulir transaksi tidak ditemukan.');
       const type=value('categoryType'),name=value('name').replace(/\s+/g,' '),color=value('color'),iconName=value('icon');
@@ -636,17 +684,8 @@ document.addEventListener('submit',async event=>{
   }catch(error){if(dialog.open)showError(error.message || 'Data tidak dapat disimpan.');else toast(error.message || 'Data tidak dapat disimpan.');}
 });
 render();
-// Non-blocking cold-entry motion: no extra tap or waiting screen.
-if (!reduceMotion()) {
-  try {
-    if (!sessionStorage.getItem('saku-entry-motion')) {
-      sessionStorage.setItem('saku-entry-motion','seen');
-      root.querySelector('.brand-mark')?.animate([{transform:'scale(.85)',opacity:.7},{transform:'scale(1)',opacity:1}],{duration:360,easing:'ease-out'});
-      root.querySelector('.mobile-brand .brand-mark')?.animate([{transform:'scale(.85)',opacity:.7},{transform:'scale(1)',opacity:1}],{duration:360,easing:'ease-out'});
-      root.querySelector('.content')?.animate([{transform:'translateY(7px)',opacity:.85},{transform:'translateY(0)',opacity:1}],{duration:320,easing:'ease-out'});
-    }
-  } catch { /* Storage restrictions do not block app entry. */ }
-}
+// Render and recover the ledger before the decorative, non-interactive intro.
+playLaunchIntro({ skip: !!storageRecovery() || reduceMotion() });
 
 function restoreDialog() {
   openDialog('Pulihkan cadangan','IMPOR JSON SAKU HARIAN', `<div class="modal-note">${icon('warning',18)} <p>Semua data aplikasi saat ini akan <b>ditimpa</b>. Simpan cadangan terbaru sebelum melanjutkan.</p></div>${field('FILE CADANGAN JSON',`<input type="file" name="file" accept=".json,application/json" required>`,'Gunakan file JSON dari menu Cadangkan Saku Harian web atau Android. Maksimal 5 MB.')}`,`${cancelButton}${actionButton('Pulihkan data')}`,'restore-json');

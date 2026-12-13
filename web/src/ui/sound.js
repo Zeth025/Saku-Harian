@@ -1,5 +1,6 @@
 const key = 'saku-sound-enabled-v1';
 const patterns = {
+  stamp: [[173, 0, .09]],
   saved: [[523, 0, .10], [784, .08, .18]],
   forest: [[440, 0, .14], [587, .09, .22]],
   piggy: [[660, 0, .08], [990, .065, .19]],
